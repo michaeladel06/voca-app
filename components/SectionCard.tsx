@@ -46,8 +46,10 @@ export const SectionCard: React.FC<SectionCardProps> = ({
       {/* Frosted Glass Blur Overlay for Locked Cards */}
       {isLocked && (
         <BlurView
-          intensity={Platform.OS === 'android' ? 45 : 30}
+          intensity={85}
           tint="dark"
+          blurMethod="dimezisBlurView"
+          experimentalBlurMethod="dimezisBlurView"
           style={styles.lockedBlurOverlay}
         />
       )}
@@ -81,6 +83,7 @@ export const SectionCard: React.FC<SectionCardProps> = ({
           <Image
             source={{ uri: theme.icon3dUrl }}
             style={styles.icon3dImage}
+            blurRadius={isLocked ? 12 : 0}
             resizeMode="contain"
           />
           {/* Soft 3D ground shadow underneath */}
@@ -257,11 +260,11 @@ const styles = StyleSheet.create({
     bottom: 0,
     borderTopLeftRadius: 38,
     borderTopRightRadius: 38,
-    backgroundColor: 'rgba(0, 0, 0, 0.28)',
+    backgroundColor: 'rgba(0, 0, 0, 0.18)',
     zIndex: 5,
     ...(Platform.OS === 'web' ? {
-      backdropFilter: 'blur(10px)',
-      WebkitBackdropFilter: 'blur(10px)',
+      backdropFilter: 'blur(16px)',
+      WebkitBackdropFilter: 'blur(16px)',
     } : {}),
   },
   glassyLockText: {
