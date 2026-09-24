@@ -61,8 +61,9 @@ function RootLayoutNav() {
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <Stack
         screenOptions={{
-          animation: 'slide_from_right',
-          animationDuration: 240,
+          animation: 'ios_from_right',
+          gestureEnabled: true,
+          fullScreenGestureEnabled: true,
           headerStyle: {
             backgroundColor: '#FFFFFF',
           },
