@@ -158,7 +158,7 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     paddingBottom: 42,
     paddingHorizontal: 22,
-    overflow: 'hidden',
+    overflow: 'visible',
     position: 'relative',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: -5 },
@@ -183,7 +183,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingRight: 6,
-    marginTop: -12,
+    alignSelf: 'flex-start',
+    marginTop: -44,
   },
   icon3dImage: {
     width: 84,
