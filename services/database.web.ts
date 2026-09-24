@@ -17,14 +17,26 @@ const TEST_ATTEMPTS_KEY = '@voca_test_attempts';
 const SYNC_QUEUE_KEY = '@voca_sync_queue';
 const CUSTOM_WORDS_KEY = '@voca_custom_words';
 
+const SCHEMA_VERSION_KEY = '@voca_schema_version_book_64';
+
 export async function getDb(): Promise<any> {
   return null;
 }
 
 export async function initDatabase(): Promise<void> {
-  const profile = await AsyncStorage.getItem(PROFILE_KEY);
-  if (!profile) {
+  const version = await AsyncStorage.getItem(SCHEMA_VERSION_KEY);
+  if (!version) {
+    await AsyncStorage.removeItem(PROGRESS_KEY);
+    await AsyncStorage.removeItem(WORD_PROGRESS_KEY);
+    await AsyncStorage.removeItem(TEST_ATTEMPTS_KEY);
+    await AsyncStorage.removeItem(SYNC_QUEUE_KEY);
+    await AsyncStorage.setItem(SCHEMA_VERSION_KEY, 'v1');
     await initUserProfile();
+  } else {
+    const profile = await AsyncStorage.getItem(PROFILE_KEY);
+    if (!profile) {
+      await initUserProfile();
+    }
   }
 }
 

@@ -16,7 +16,13 @@ import { ProgressBar } from '@/components/ProgressBar';
 import { Theme } from '@/constants/Theme';
 
 export default function LearnVocabScreen() {
-  const { sectionId } = useLocalSearchParams<{ sectionId: string }>();
+  const { sectionId, start, end, lessonTitle } = useLocalSearchParams<{
+    sectionId: string;
+    start?: string;
+    end?: string;
+    lessonTitle?: string;
+  }>();
+
   const [words, setWords] = useState<Word[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -25,11 +31,17 @@ export default function LearnVocabScreen() {
     async function load() {
       if (!sectionId) return;
       const data = await getWordsBySectionId(sectionId);
-      setWords(data);
+      if (start !== undefined && end !== undefined) {
+        const s = parseInt(start, 10);
+        const e = parseInt(end, 10);
+        setWords(data.slice(s, e));
+      } else {
+        setWords(data);
+      }
       setLoading(false);
     }
     load();
-  }, [sectionId]);
+  }, [sectionId, start, end]);
 
   if (loading) {
     return (
@@ -42,7 +54,18 @@ export default function LearnVocabScreen() {
   if (words.length === 0) {
     return (
       <View style={styles.centerContainer}>
-        <Text style={styles.emptyText}>No vocabulary found for this section.</Text>
+        <Ionicons name="document-text-outline" size={56} color={Theme.colors.textMuted} />
+        <Text style={styles.emptyTitle}>Blank Section</Text>
+        <Text style={styles.emptyText}>
+          No vocabulary words are added to this section yet.
+        </Text>
+        <TouchableOpacity
+          onPress={() => router.push('/admin' as any)}
+          style={styles.addWordBtn}
+        >
+          <Ionicons name="add-circle-outline" size={18} color="#FFFFFF" />
+          <Text style={styles.addWordBtnText}>Add Words in Admin</Text>
+        </TouchableOpacity>
       </View>
     );
   }
@@ -53,22 +76,22 @@ export default function LearnVocabScreen() {
   const handleStatusChange = async (status: WordStatus) => {
     await updateWordStatus(currentWord.id, status);
 
-    // If last word
+    // If last word in this lesson
     if (currentIndex >= words.length - 1) {
       if (sectionId) {
         await markWordsCompleted(sectionId, words.length);
       }
       Alert.alert(
-        'Vocabulary Completed! 🎉',
-        'You have reviewed all vocabulary in this section. Ready to reinforce your skills in Practice mode?',
+        `${lessonTitle || 'Lesson'} Completed! 🎉`,
+        'Great progress! Ready to continue your roadmap journey?',
         [
           {
             text: 'Stay Here',
             style: 'cancel',
           },
           {
-            text: 'Go to Practice →',
-            onPress: () => router.replace(`/practice/${sectionId}` as any),
+            text: 'Back to Roadmap →',
+            onPress: () => router.back(),
           },
         ]
       );
@@ -95,11 +118,11 @@ export default function LearnVocabScreen() {
       <View style={styles.header}>
         <View style={styles.headerRow}>
           <Text style={styles.headerCount}>
-            Word {currentIndex + 1} of {words.length}
+            {lessonTitle || 'Vocabulary'} • Word {currentIndex + 1} of {words.length}
           </Text>
           <View style={styles.xpBonusPill}>
             <Ionicons name="star" size={14} color="#F59E0B" />
-            <Text style={styles.xpBonusText}>+5 XP per word</Text>
+            <Text style={styles.xpBonusText}>+5 XP</Text>
           </View>
         </View>
 
@@ -158,11 +181,33 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 20,
+    padding: 24,
+    gap: 10,
+  },
+  emptyTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: Theme.colors.textPrimary,
   },
   emptyText: {
-    fontSize: 16,
+    fontSize: 14,
     color: Theme.colors.textSecondary,
+    textAlign: 'center',
+    marginBottom: 10,
+  },
+  addWordBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Theme.colors.primary,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: Theme.radius.lg,
+    gap: 6,
+  },
+  addWordBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
   header: {
     paddingHorizontal: 20,

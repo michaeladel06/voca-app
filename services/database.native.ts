@@ -140,9 +140,16 @@ export async function initDatabase(): Promise<void> {
       );
     `);
 
-    // Check if sections already seeded
+    // Check if sections count matches new book data
     const row = await db.getFirstAsync<{ count: number }>('SELECT count(*) as count FROM sections');
-    if (!row || row.count === 0) {
+    if (!row || row.count !== SEED_SECTIONS.length) {
+      await db.execAsync(`
+        DELETE FROM sections;
+        DELETE FROM words;
+        DELETE FROM questions;
+        DELETE FROM user_progress;
+        DELETE FROM word_progress;
+      `);
       await seedNativeData(db);
     }
   } else {

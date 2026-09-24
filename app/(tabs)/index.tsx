@@ -6,21 +6,22 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
-  Alert,
+  TextInput,
 } from 'react-native';
 import { useFocusEffect, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Section, UserProfile } from '@/types';
 import { getSections, getUserProfile } from '@/services/database';
-import { ProgressBar } from '@/components/ProgressBar';
 import { StreakBadge, XpBadge } from '@/components/StreakBadge';
-import { RoadmapNode } from '@/components/RoadmapNode';
+import { SectionCard } from '@/components/SectionCard';
 import { Theme } from '@/constants/Theme';
 
 export default function HomeScreen() {
   const [sections, setSections] = useState<Section[]>([]);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [search, setSearch] = useState('');
+  const [filterType, setFilterType] = useState<'all' | 'ready' | 'blank'>('all');
 
   const loadData = async () => {
     try {
@@ -44,314 +45,242 @@ export default function HomeScreen() {
     setRefreshing(false);
   };
 
-  // Find active / current section (first one that is available, in_progress, or test_ready)
-  const currentSection =
-    sections.find(
-      (s) =>
-        s.status === 'in_progress' ||
-        s.status === 'test_ready' ||
-        s.status === 'available'
-    ) || sections[0];
-
   const handleSectionPress = (section: Section) => {
-    if (section.status === 'locked') {
-      Alert.alert(
-        'Section Locked 🔒',
-        `To unlock "${section.title}", you must pass the final test of the preceding section with at least ${section.passing_score}% score.`,
-        [{ text: 'Understood' }]
-      );
-      return;
-    }
     router.push(`/section/${section.id}` as any);
   };
 
-  const handleContinueLearning = () => {
-    if (!currentSection) return;
-    router.push(`/section/${currentSection.id}` as any);
-  };
+  const filteredSections = sections.filter((s) => {
+    const matchesSearch =
+      s.title.toLowerCase().includes(search.toLowerCase()) ||
+      s.title_ar.includes(search);
+    const hasWords = (s.total_words || 0) > 0;
+    if (filterType === 'ready') return matchesSearch && hasWords;
+    if (filterType === 'blank') return matchesSearch && !hasWords;
+    return matchesSearch;
+  });
 
-  const completedCount = sections.filter((s) => s.status === 'completed').length;
-  const overallPercentage = sections.length > 0 ? (completedCount / sections.length) * 100 : 0;
+  const totalPopulatedWords = sections.reduce(
+    (acc, curr) => acc + (curr.total_words || 0),
+    0
+  );
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-    >
-      {/* Top Gamification Header Stats */}
-      <View style={styles.statsHeader}>
-        <StreakBadge streak={profile?.streak || 1} />
-        <XpBadge xp={profile?.xp || 0} />
-        <View style={styles.levelBadge}>
-          <Text style={styles.levelText}>Lvl {profile?.level || 1}</Text>
+    <View style={styles.container}>
+      {/* Top Header matching "My Collection" in reference image */}
+      <View style={styles.topHeader}>
+        <View style={styles.headerLeft}>
+          <View style={styles.appIconCircle}>
+            <Ionicons name="library" size={20} color={Theme.colors.primary} />
+          </View>
+          <View>
+            <Text style={styles.headerTitle}>My Collection</Text>
+            <Text style={styles.headerSub}>
+              {sections.length} Sections • {totalPopulatedWords} Words
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.headerRight}>
+          <StreakBadge streak={profile?.streak || 1} />
+          <XpBadge xp={profile?.xp || 0} />
         </View>
       </View>
 
-      {/* Hero "Current Section" Card */}
-      {currentSection && (
-        <View style={[styles.heroCard, Theme.shadows.md]}>
-          <View style={styles.heroTop}>
-            <View>
-              <Text style={styles.heroSubtitle}>CURRENT SECTION</Text>
-              <Text style={styles.heroTitle}>{currentSection.title}</Text>
-              <Text style={styles.heroTitleAr}>{currentSection.title_ar}</Text>
-            </View>
+      {/* Search & Filter Bar */}
+      <View style={styles.filterSection}>
+        <View style={styles.searchBar}>
+          <Ionicons name="search" size={17} color={Theme.colors.textMuted} />
+          <TextInput
+            placeholder="Search sections (e.g. Adjectives, Family)..."
+            placeholderTextColor={Theme.colors.textMuted}
+            value={search}
+            onChangeText={setSearch}
+            style={styles.searchInput}
+          />
+          {search.length > 0 && (
+            <TouchableOpacity onPress={() => setSearch('')}>
+              <Ionicons name="close-circle" size={18} color={Theme.colors.textMuted} />
+            </TouchableOpacity>
+          )}
+        </View>
 
-            <View
+        <View style={styles.filterTabs}>
+          <TouchableOpacity
+            onPress={() => setFilterType('all')}
+            style={[styles.filterTab, filterType === 'all' && styles.filterTabActive]}
+          >
+            <Text
               style={[
-                styles.iconCircle,
-                { backgroundColor: currentSection.color || Theme.colors.primary },
+                styles.filterTabText,
+                filterType === 'all' && styles.filterTabTextActive,
               ]}
             >
-              <Ionicons
-                name={(currentSection.icon as any) || 'book'}
-                size={26}
-                color="#FFFFFF"
-              />
-            </View>
-          </View>
-
-          {/* Progress row */}
-          <View style={styles.progressRow}>
-            <Text style={styles.wordsLabel}>
-              {currentSection.words_completed || 0} / {currentSection.total_words || 6} words
+              All ({sections.length})
             </Text>
-            <Text style={styles.percentLabel}>
-              {Math.round(
-                ((currentSection.words_completed || 0) /
-                  (currentSection.total_words || 6)) *
-                  100
-              )}
-              %
-            </Text>
-          </View>
+          </TouchableOpacity>
 
-          <ProgressBar
-            progress={
-              (currentSection.words_completed || 0) /
-              (currentSection.total_words || 6)
-            }
-            color={currentSection.color || Theme.colors.primary}
-            height={8}
-          />
-
-          {/* Action button */}
           <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={handleContinueLearning}
-            style={[styles.continueButton, { backgroundColor: currentSection.color || Theme.colors.primary }]}
+            onPress={() => setFilterType('ready')}
+            style={[styles.filterTab, filterType === 'ready' && styles.filterTabActive]}
           >
-            <Ionicons name="play" size={18} color="#FFFFFF" />
-            <Text style={styles.continueButtonText}>Continue Learning</Text>
+            <Text
+              style={[
+                styles.filterTabText,
+                filterType === 'ready' && styles.filterTabTextActive,
+              ]}
+            >
+              Ready with Words ({sections.filter((s) => (s.total_words || 0) > 0).length})
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => setFilterType('blank')}
+            style={[styles.filterTab, filterType === 'blank' && styles.filterTabActive]}
+          >
+            <Text
+              style={[
+                styles.filterTabText,
+                filterType === 'blank' && styles.filterTabTextActive,
+              ]}
+            >
+              Blank ({sections.filter((s) => (s.total_words || 0) === 0).length})
+            </Text>
           </TouchableOpacity>
         </View>
-      )}
-
-      {/* Quick Summary Grid */}
-      <View style={styles.summaryGrid}>
-        <View style={[styles.summaryItem, Theme.shadows.sm]}>
-          <Ionicons name="book-outline" size={20} color={Theme.colors.primary} />
-          <Text style={styles.summaryNumber}>{profile?.words_learned || 0}</Text>
-          <Text style={styles.summaryLabel}>Words Learned</Text>
-        </View>
-
-        <View style={[styles.summaryItem, Theme.shadows.sm]}>
-          <Ionicons name="ribbon-outline" size={20} color={Theme.colors.success} />
-          <Text style={styles.summaryNumber}>{profile?.tests_passed || 0}</Text>
-          <Text style={styles.summaryLabel}>Tests Passed</Text>
-        </View>
-
-        <View style={[styles.summaryItem, Theme.shadows.sm]}>
-          <Ionicons name="pie-chart-outline" size={20} color={Theme.colors.accent} />
-          <Text style={styles.summaryNumber}>{Math.round(overallPercentage)}%</Text>
-          <Text style={styles.summaryLabel}>Overall Mastery</Text>
-        </View>
       </View>
 
-      {/* Roadmap Path */}
-      <View style={styles.roadmapHeader}>
-        <Ionicons name="trail-sign-outline" size={20} color={Theme.colors.primary} />
-        <Text style={styles.roadmapTitle}>Section Roadmap</Text>
-      </View>
+      {/* Stacked Cards List as shown in user reference image */}
+      <ScrollView
+        style={styles.scrollList}
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        showsVerticalScrollIndicator={false}
+      >
+        {filteredSections.map((section, idx) => (
+          <SectionCard
+            key={section.id}
+            section={section}
+            index={idx}
+            onPress={handleSectionPress}
+          />
+        ))}
 
-      <View style={styles.roadmapContainer}>
-        {sections.map((section, index) => {
-          const isCurrent = currentSection?.id === section.id;
-          return (
-            <View key={section.id} style={styles.nodeWrapper}>
-              {/* Connector line between nodes */}
-              {index > 0 && (
-                <View
-                  style={[
-                    styles.connectorLine,
-                    {
-                      backgroundColor:
-                        section.status !== 'locked' ? Theme.colors.primary : '#CBD5E1',
-                    },
-                  ]}
-                />
-              )}
-              <RoadmapNode
-                section={section}
-                isCurrent={isCurrent}
-                onPress={handleSectionPress}
-              />
-            </View>
-          );
-        })}
-      </View>
-    </ScrollView>
+        {filteredSections.length === 0 && (
+          <View style={styles.emptyContainer}>
+            <Ionicons name="search-outline" size={48} color={Theme.colors.textMuted} />
+            <Text style={styles.emptyTitle}>No matching sections found</Text>
+          </View>
+        )}
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Theme.colors.background,
+    backgroundColor: '#F8FAFC',
   },
-  content: {
-    padding: 16,
-    paddingBottom: 40,
-  },
-  statsHeader: {
+  topHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
-  },
-  levelBadge: {
-    backgroundColor: '#EEF2FF',
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: Theme.radius.full,
-    borderWidth: 1,
-    borderColor: '#E0E7FF',
-  },
-  levelText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Theme.colors.primary,
-  },
-  heroCard: {
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 12,
     backgroundColor: '#FFFFFF',
-    borderRadius: Theme.radius.xl,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: Theme.colors.cardBorder,
-    marginBottom: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
   },
-  heroTop: {
+  headerLeft: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 16,
+    alignItems: 'center',
+    gap: 12,
   },
-  heroSubtitle: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: Theme.colors.textMuted,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-  },
-  heroTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: Theme.colors.textPrimary,
-    marginTop: 2,
-  },
-  heroTitleAr: {
-    fontSize: 15,
-    color: Theme.colors.textSecondary,
-    marginTop: 2,
-  },
-  iconCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+  appIconCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#EEF2FF',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  progressRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 6,
+  headerTitle: {
+    fontSize: 20,
+    fontWeight: '900',
+    color: Theme.colors.textPrimary,
   },
-  wordsLabel: {
-    fontSize: 13,
+  headerSub: {
+    fontSize: 12,
     fontWeight: '600',
     color: Theme.colors.textSecondary,
+    marginTop: 2,
   },
-  percentLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Theme.colors.textPrimary,
-  },
-  continueButton: {
+  headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-    borderRadius: Theme.radius.lg,
-    marginTop: 18,
     gap: 8,
   },
-  continueButtonText: {
-    fontSize: 16,
+  filterSection: {
+    paddingHorizontal: 18,
+    paddingTop: 12,
+    paddingBottom: 8,
+    backgroundColor: '#FFFFFF',
+  },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F1F5F9',
+    borderRadius: Theme.radius.lg,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    gap: 8,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 13,
+    color: Theme.colors.textPrimary,
+  },
+  filterTabs: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 10,
+    marginBottom: 4,
+  },
+  filterTab: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: Theme.radius.full,
+    backgroundColor: '#F1F5F9',
+  },
+  filterTabActive: {
+    backgroundColor: Theme.colors.primary,
+  },
+  filterTabText: {
+    fontSize: 11,
     fontWeight: '700',
+    color: Theme.colors.textSecondary,
+  },
+  filterTabTextActive: {
     color: '#FFFFFF',
   },
-  summaryGrid: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 24,
-  },
-  summaryItem: {
+  scrollList: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
-    padding: 14,
-    borderRadius: Theme.radius.lg,
+  },
+  scrollContent: {
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 60,
+  },
+  emptyContainer: {
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: Theme.colors.cardBorder,
+    justifyContent: 'center',
+    paddingVertical: 60,
+    gap: 12,
   },
-  summaryNumber: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: Theme.colors.textPrimary,
-    marginTop: 6,
-  },
-  summaryLabel: {
-    fontSize: 11,
+  emptyTitle: {
+    fontSize: 15,
     fontWeight: '600',
     color: Theme.colors.textSecondary,
-    marginTop: 2,
-    textAlign: 'center',
-  },
-  roadmapHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 16,
-  },
-  roadmapTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: Theme.colors.textPrimary,
-  },
-  roadmapContainer: {
-    alignItems: 'center',
-    paddingBottom: 20,
-  },
-  nodeWrapper: {
-    width: '100%',
-    alignItems: 'center',
-    position: 'relative',
-  },
-  connectorLine: {
-    width: 4,
-    height: 32,
-    borderRadius: 2,
-    alignSelf: 'center',
   },
 });
