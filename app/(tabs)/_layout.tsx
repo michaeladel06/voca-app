@@ -10,39 +10,20 @@ export default function TabLayout() {
         tabBarInactiveTintColor: Theme.colors.textMuted,
         tabBarStyle: {
           backgroundColor: '#FFFFFF',
-          borderTopColor: Theme.colors.cardBorder,
+          borderTopColor: '#F1F5F9',
           height: 60,
           paddingBottom: 8,
           paddingTop: 6,
         },
-        headerStyle: {
-          backgroundColor: '#FFFFFF',
-        },
-        headerTitleStyle: {
-          fontWeight: '800',
-          fontSize: 18,
-          color: Theme.colors.textPrimary,
-        },
-        headerShadowVisible: false,
+        headerShown: false, // Let each screen have its custom clean top bar
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Learn',
-          headerTitle: 'Your English Journey',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="map-outline" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="sections"
-        options={{
           title: 'Sections',
-          headerTitle: 'All Sections',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="grid-outline" size={size} color={color} />
+            <Ionicons name="albums-outline" size={size} color={color} />
           ),
         }}
       />
@@ -50,7 +31,6 @@ export default function TabLayout() {
         name="review"
         options={{
           title: 'Review',
-          headerTitle: 'Mistake Notebook',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="bookmark-outline" size={size} color={color} />
           ),
@@ -60,13 +40,18 @@ export default function TabLayout() {
         name="profile"
         options={{
           title: 'Profile',
-          headerTitle: 'Learner Profile',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="person-outline" size={size} color={color} />
           ),
         }}
       />
-      {/* Hide template 'two' if any */}
+      {/* Hide redundant tabs */}
+      <Tabs.Screen
+        name="sections"
+        options={{
+          href: null,
+        }}
+      />
       <Tabs.Screen
         name="two"
         options={{

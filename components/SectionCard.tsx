@@ -19,20 +19,19 @@ export const SectionCard: React.FC<SectionCardProps> = ({
   const isCompleted = section.status === 'completed';
   const totalWords = section.total_words || 0;
   const wordsCompleted = section.words_completed || 0;
-  
-  const percentage = totalWords > 0 
-    ? Math.round((wordsCompleted / totalWords) * 100) 
+
+  const percentage = totalWords > 0
+    ? Math.round((wordsCompleted / totalWords) * 100)
     : isCompleted ? 100 : 0;
 
-  // Curated color palette inspired by the card stack in the image
   const cardColors = [
-    '#10B981', // Emerald green (like card 1 in image)
-    '#F59E0B', // Golden amber/orange (like card 2 in image)
-    '#3B82F6', // Sky blue (like card 3 in image)
+    '#10B981', // Emerald green
+    '#F59E0B', // Golden amber
+    '#3B82F6', // Sky blue
     '#8B5CF6', // Purple
     '#EC4899', // Pink
     '#06B6D4', // Cyan
-    '#EF4444', // Coral red
+    '#EF4444', // Red
     '#6366F1', // Indigo
     '#14B8A6', // Teal
   ];
@@ -41,7 +40,7 @@ export const SectionCard: React.FC<SectionCardProps> = ({
 
   return (
     <TouchableOpacity
-      activeOpacity={0.92}
+      activeOpacity={0.9}
       onPress={() => onPress(section)}
       style={[
         styles.cardContainer,
@@ -49,81 +48,75 @@ export const SectionCard: React.FC<SectionCardProps> = ({
         Theme.shadows.md,
       ]}
     >
-      {/* Top pill bar indicator like the image */}
+      {/* Top subtle handle bar */}
       <View style={styles.topHandleBar} />
 
       <View style={styles.cardContent}>
-        {/* Left Side: Avatar/Illustration circle */}
-        <View style={styles.avatarWrapper}>
-          <View style={styles.avatarCircle}>
-            <Ionicons
-              name={(section.icon as any) || 'book'}
-              size={44}
-              color="#FFFFFF"
-            />
-          </View>
+        {/* Left Avatar circle */}
+        <View style={styles.avatarCircle}>
+          <Ionicons
+            name={(section.icon as any) || 'book'}
+            size={38}
+            color="#FFFFFF"
+          />
         </View>
 
-        {/* Right Side: Title, Star, Progress Box & Action */}
+        {/* Right Details */}
         <View style={styles.detailsCol}>
-          {/* Header Row: Title & Star */}
+          {/* Header Row */}
           <View style={styles.headerRow}>
-            <View style={{ flex: 1, marginRight: 8 }}>
+            <View style={{ flex: 1, paddingRight: 6 }}>
               <Text style={styles.title} numberOfLines={1}>
                 {section.title}
               </Text>
               <Text style={styles.subtitle} numberOfLines={1}>
-                {section.title_ar} • {totalWords > 0 ? `${totalWords} Words` : 'Blank Section'}
+                {section.title_ar} • {totalWords > 0 ? `${totalWords} Words` : 'Blank'}
               </Text>
             </View>
 
-            <TouchableOpacity style={styles.starButton}>
-              <Ionicons
-                name={isCompleted ? 'star' : 'star-outline'}
-                size={22}
-                color="#FFFFFF"
-              />
-            </TouchableOpacity>
+            <Ionicons
+              name={isCompleted ? 'star' : isLocked ? 'lock-closed' : 'star-outline'}
+              size={20}
+              color="#FFFFFF"
+            />
           </View>
 
-          {/* Translucent Glass Skill/Progress Box */}
+          {/* Translucent Mastery Progress Box */}
           <View style={styles.skillBox}>
             <View style={styles.skillBoxTop}>
-              <View style={styles.skillBoxLabelRow}>
+              <View style={styles.skillLabelGroup}>
                 <Ionicons
-                  name={totalWords > 0 ? 'sparkles' : 'hourglass-outline'}
-                  size={14}
+                  name={totalWords > 0 ? 'sparkles' : 'add-circle-outline'}
+                  size={13}
                   color="#FFFFFF"
                 />
                 <Text style={styles.skillBoxLabel}>
-                  {totalWords > 0 ? 'Mastery Skill' : 'Waiting for words'}
+                  {totalWords > 0 ? 'Mastery' : 'Waiting for words'}
                 </Text>
               </View>
-
               <Text style={styles.percentText}>{percentage}%</Text>
             </View>
 
-            {/* Custom Smooth Progress Bar */}
             <View style={styles.progressBarTrack}>
               <View
                 style={[
                   styles.progressBarFill,
-                  { width: `${Math.min(100, Math.max(percentage, 5))}%` },
+                  { width: `${Math.min(100, Math.max(percentage, totalWords > 0 ? 5 : 0))}%` },
                 ]}
               />
             </View>
           </View>
 
-          {/* Bottom Action Row: "Lessons" + Play Button */}
+          {/* Bottom Action Row */}
           <View style={styles.actionRow}>
             <Text style={styles.actionLabel}>
-              {totalWords > 0 ? 'Roadmap Lessons' : 'Configure Words'}
+              {totalWords > 0 ? 'Lessons' : 'Add Words'}
             </Text>
 
             <View style={styles.playButtonCircle}>
               <Ionicons
                 name={isLocked ? 'lock-closed' : 'play'}
-                size={14}
+                size={13}
                 color={bgColor}
                 style={{ marginLeft: isLocked ? 0 : 2 }}
               />
@@ -137,40 +130,34 @@ export const SectionCard: React.FC<SectionCardProps> = ({
 
 const styles = StyleSheet.create({
   cardContainer: {
-    borderRadius: 32,
-    marginBottom: -18, // slight stack overlap like the reference image
-    paddingTop: 12,
-    paddingBottom: 22,
-    paddingHorizontal: 18,
-    position: 'relative',
+    borderRadius: 24,
+    marginBottom: 14,
+    paddingTop: 10,
+    paddingBottom: 16,
+    paddingHorizontal: 16,
     overflow: 'hidden',
   },
   topHandleBar: {
-    width: 42,
-    height: 4.5,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255, 255, 255, 0.45)',
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.4)',
     alignSelf: 'center',
-    marginBottom: 12,
+    marginBottom: 10,
   },
   cardContent: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  avatarWrapper: {
-    width: 90,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 14,
-  },
   avatarCircle: {
-    width: 82,
-    height: 82,
-    borderRadius: 41,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
     backgroundColor: 'rgba(255, 255, 255, 0.22)',
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 2,
+    marginRight: 14,
+    borderWidth: 1.5,
     borderColor: 'rgba(255, 255, 255, 0.35)',
   },
   detailsCol: {
@@ -179,87 +166,79 @@ const styles = StyleSheet.create({
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 10,
+    alignItems: 'center',
+    marginBottom: 8,
   },
   title: {
-    fontSize: 20,
-    fontWeight: '900',
+    fontSize: 18,
+    fontWeight: '800',
     color: '#FFFFFF',
-    letterSpacing: 0.3,
+    letterSpacing: 0.2,
   },
   subtitle: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: 'rgba(255, 255, 255, 0.85)',
     marginTop: 2,
   },
-  starButton: {
-    padding: 4,
-  },
   skillBox: {
-    backgroundColor: 'rgba(0, 0, 0, 0.14)',
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    marginBottom: 12,
+    backgroundColor: 'rgba(0, 0, 0, 0.12)',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.18)',
+    borderColor: 'rgba(255, 255, 255, 0.15)',
   },
   skillBoxTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 6,
+    marginBottom: 5,
   },
-  skillBoxLabelRow: {
+  skillLabelGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
   },
   skillBoxLabel: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
     color: 'rgba(255, 255, 255, 0.95)',
   },
   percentText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '800',
     color: '#FFFFFF',
   },
   progressBarTrack: {
-    height: 6,
-    borderRadius: 3,
+    height: 5,
+    borderRadius: 2.5,
     backgroundColor: 'rgba(255, 255, 255, 0.25)',
     overflow: 'hidden',
   },
   progressBarFill: {
     height: '100%',
     backgroundColor: '#FFFFFF',
-    borderRadius: 3,
+    borderRadius: 2.5,
   },
   actionRow: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   actionLabel: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
     color: 'rgba(255, 255, 255, 0.9)',
   },
   playButtonCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 3,
-    elevation: 2,
   },
 });
