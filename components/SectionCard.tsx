@@ -64,11 +64,9 @@ export const SectionCard: React.FC<SectionCardProps> = ({
               <Text style={styles.titleText} numberOfLines={1}>
                 {section.title}
               </Text>
-              {Boolean(section.title_ar) && (
-                <Text style={styles.subtitleText} numberOfLines={1}>
-                  {section.title_ar}
-                </Text>
-              )}
+              <Text style={styles.subtitleText} numberOfLines={1}>
+                {section.title_ar ? `${section.title_ar} • ` : ''}{totalWords} {totalWords === 1 ? 'Word' : 'Words'}
+              </Text>
             </View>
 
             <TouchableOpacity hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
