@@ -64,7 +64,7 @@ export const SectionCard: React.FC<SectionCardProps> = ({
       style={[
         styles.cardContainer,
         {
-          backgroundColor: isLocked ? '#94A3B8' : bgColor,
+          backgroundColor: bgColor,
           marginTop: index === 0 ? 0 : -32,
           zIndex: index + 1,
         },
@@ -148,7 +148,7 @@ export const SectionCard: React.FC<SectionCardProps> = ({
           {/* Bottom Action Row: Profile/Roadmap label + Circular Play Button */}
           <View style={styles.actionRow}>
             <Text style={styles.actionLabel}>
-              {totalWords > 0 ? 'Roadmap' : '+ Add Words'}
+              {isLocked ? 'Locked' : totalWords > 0 ? 'Roadmap' : '+ Add Words'}
             </Text>
             <View style={styles.playButtonCircle}>
               <Ionicons
