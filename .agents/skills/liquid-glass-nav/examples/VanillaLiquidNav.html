@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Liquid Glass Navigation Demo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../references/styles.css">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 20%, #f3eeff 0%, #e2d9fc 45%, #cbd5e1 100%);
+      color: #0f172a;
+      overflow-x: hidden;
+      padding: 24px;
+    }
+    .demo-content {
+      text-align: center;
+      max-width: 600px;
+    }
+    .demo-title {
+      font-size: 2.5rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin-bottom: 12px;
+      background: linear-gradient(135deg, #1e1b4b, #6b21a8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .demo-desc {
+      color: #475569;
+      font-size: 1.1rem;
+      line-height: 1.6;
+    }
+    .screen-indicator {
+      margin-top: 24px;
+      display: inline-block;
+      padding: 8px 18px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.6);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="demo-content">
+    <h1 class="demo-title">Liquid Glass Navigation</h1>
+    <p class="demo-desc">
+      Experience optical glass refraction, spring cubic-bezier sliding physics, specular lighting, and micro-interactions.
+    </p>
+    <div class="screen-indicator" id="currentScreenText">Active Screen: Home</div>
+  </div>
+
+  <!-- Liquid Glass Floating Navigation -->
+  <nav class="liquid-glass-nav" aria-label="Main Navigation">
+    <div class="liquid-nav-track" id="navTrack">
+      <!-- Physical Sliding Liquid Indicator -->
+      <div class="liquid-sliding-indicator" id="slidingIndicator"></div>
+
+      <!-- Item 1: Home -->
+      <button class="liquid-nav-item active" data-target="home" aria-label="Home">
+        <span class="liquid-icon-wrap">
+          <svg class="liquid-nav-svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 10.5 12 3l9 7.5V20a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+            <path d="M9 22v-7a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v7" />
+          </svg>
+        </span>
+        <span class="liquid-nav-text">Home</span>
+      </button>
+
+      <!-- Item 2: Downloads / Queue -->
+      <button class="liquid-nav-item" data-target="downloads" aria-label="Downloads">
+        <span class="liquid-icon-wrap">
+          <svg class="liquid-nav-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" x2="12" y1="15" y2="3" />
+          </svg>
+          <span class="liquid-pulse-dot"></span>
+        </span>
+        <span class="liquid-nav-text">Downloads</span>
+        <span class="liquid-count-badge">3</span>
+      </button>
+
+      <!-- Item 3: Settings -->
+      <button class="liquid-nav-item" data-target="settings" aria-label="Settings">
+        <span class="liquid-icon-wrap">
+          <svg class="liquid-nav-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </span>
+        <span class="liquid-nav-text">Settings</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    const navTrack = document.getElementById('navTrack');
+    const indicator = document.getElementById('slidingIndicator');
+    const buttons = navTrack.querySelectorAll('.liquid-nav-item');
+    const screenText = document.getElementById('currentScreenText');
+
+    function updateIndicator(activeBtn) {
+      if (!activeBtn) return;
+      indicator.style.left = activeBtn.offsetLeft + 'px';
+      indicator.style.width = activeBtn.offsetWidth + 'px';
+    }
+
+    // Attach click handlers
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        buttons.forEach((b) => {
+          b.classList.remove('active');
+          const badge = b.querySelector('.liquid-count-badge');
+          if (badge) badge.classList.remove('badge-active');
+        });
+
+        btn.classList.add('active');
+        const badge = btn.querySelector('.liquid-count-badge');
+        if (badge) badge.classList.add('badge-active');
+
+        const target = btn.dataset.target;
+        screenText.textContent = 'Active Screen: ' + target.charAt(0).toUpperCase() + target.slice(1);
+        updateIndicator(btn);
+      });
+    });
+
+    // Initial position on DOM ready
+    window.addEventListener('DOMContentLoaded', () => {
+      const activeBtn = navTrack.querySelector('.liquid-nav-item.active');
+      updateIndicator(activeBtn);
+    });
+
+    // Update on resize
+    window.addEventListener('resize', () => {
+      const activeBtn = navTrack.querySelector('.liquid-nav-item.active');
+      updateIndicator(activeBtn);
+    });
+  </script>
+</body>
+</html>

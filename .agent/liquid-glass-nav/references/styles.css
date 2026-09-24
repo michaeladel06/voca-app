@@ -1,0 +1,276 @@
+/* ==========================================================================
+   Liquid Glass Navigation - Complete Design System & Animation Styles
+   Supports Light & Dark Modes, Spring Physics Sliding Pill, Specular Highlights
+   ========================================================================== */
+
+:root {
+  /* Liquid Nav Dimensions & Spacing */
+  --liquid-nav-height: 56px;
+  --liquid-nav-padding: 7px 8px;
+  --liquid-nav-gap: 8px;
+  --liquid-nav-radius: 9999px;
+
+  /* Glass Optics - Light Theme */
+  --liquid-nav-bg: rgba(255, 255, 255, 0.74);
+  --liquid-nav-blur: blur(28px) saturate(190%);
+  --liquid-nav-border: 1px solid rgba(255, 255, 255, 0.9);
+  --liquid-nav-shadow:
+    0 20px 42px -8px rgba(110, 53, 245, 0.18),
+    0 8px 22px -4px rgba(0, 0, 0, 0.08),
+    inset 0 1px 2px rgba(255, 255, 255, 0.95),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.03);
+
+  /* Sliding Indicator Colors & Shadows */
+  --liquid-indicator-gradient: linear-gradient(135deg, #7c4dfa 0%, #6830ea 100%);
+  --liquid-indicator-shadow:
+    0 8px 24px rgba(110, 53, 245, 0.42),
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.45),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.12);
+  --liquid-indicator-sheen: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.85), transparent);
+
+  /* Tab Item Typography & Colors */
+  --liquid-text-color-idle: #64748b;
+  --liquid-text-color-hover: #1e293b;
+  --liquid-text-color-active: #ffffff;
+  --liquid-badge-bg-idle: #ede9fe;
+  --liquid-badge-color-idle: #6e35f5;
+  --liquid-badge-bg-active: rgba(255, 255, 255, 0.25);
+  --liquid-badge-color-active: #ffffff;
+
+  /* Spring Physics Easing Curves */
+  --liquid-spring-glide: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --liquid-spring-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --liquid-glide-duration: 0.34s;
+}
+
+/* Dark Theme Overrides */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --liquid-nav-bg: rgba(18, 18, 26, 0.76);
+    --liquid-nav-border: 1px solid rgba(255, 255, 255, 0.12);
+    --liquid-nav-shadow:
+      0 24px 48px -12px rgba(0, 0, 0, 0.55),
+      0 8px 24px -4px rgba(0, 0, 0, 0.35),
+      inset 0 1px 1px rgba(255, 255, 255, 0.15),
+      inset 0 -1px 1px rgba(0, 0, 0, 0.4);
+
+    --liquid-text-color-idle: #94a3b8;
+    --liquid-text-color-hover: #f1f5f9;
+    --liquid-badge-bg-idle: rgba(124, 77, 250, 0.2);
+    --liquid-badge-color-idle: #c4b5fd;
+  }
+}
+
+/* Floating Navigation Wrapper */
+.liquid-glass-nav {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 999;
+  pointer-events: auto;
+  animation: liquidNavIntro 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Optical Glass Track Container */
+.liquid-nav-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--liquid-nav-gap);
+  padding: var(--liquid-nav-padding);
+  border-radius: var(--liquid-nav-radius);
+  background: var(--liquid-nav-bg);
+  backdrop-filter: var(--liquid-nav-blur);
+  -webkit-backdrop-filter: var(--liquid-nav-blur);
+  border: var(--liquid-nav-border);
+  box-shadow: var(--liquid-nav-shadow);
+  overflow: hidden;
+  user-select: none;
+}
+
+/* Specular Top-Edge Reflection (Simulates Directional Glass Refraction) */
+.liquid-nav-track::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 10%;
+  right: 10%;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.95), transparent);
+  pointer-events: none;
+}
+
+/* Liquid Sliding Indicator Pill */
+.liquid-sliding-indicator {
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  border-radius: 9999px;
+  background: var(--liquid-indicator-gradient);
+  box-shadow: var(--liquid-indicator-shadow);
+  transition:
+    left var(--liquid-glide-duration) var(--liquid-spring-glide),
+    width var(--liquid-glide-duration) var(--liquid-spring-glide);
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  will-change: left, width;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Specular Sheen Inside Sliding Pill */
+.liquid-sliding-indicator::after {
+  content: '';
+  position: absolute;
+  top: 1.5px;
+  left: 14%;
+  right: 14%;
+  height: 1.5px;
+  border-radius: 9999px;
+  background: var(--liquid-indicator-sheen);
+  pointer-events: none;
+}
+
+/* Nav Item Button */
+.liquid-nav-item {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 22px;
+  border-radius: 9999px;
+  border: none;
+  outline: none;
+  background: transparent !important;
+  color: var(--liquid-text-color-idle);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition:
+    color 0.28s ease,
+    transform 0.22s var(--liquid-spring-bounce);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.liquid-nav-item:hover:not(.active) {
+  color: var(--liquid-text-color-hover);
+}
+
+.liquid-nav-item:active {
+  transform: scale(0.96);
+}
+
+.liquid-nav-item.active {
+  color: var(--liquid-text-color-active);
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: translateY(0);
+}
+
+/* Icon Container */
+.liquid-icon-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Icon Micro-Transitions */
+.liquid-nav-svg {
+  display: block;
+  transition: transform 0.32s var(--liquid-spring-bounce);
+}
+
+.liquid-nav-item.active .liquid-nav-svg {
+  transform: scale(1.12);
+}
+
+.liquid-nav-item:hover:not(.active) .liquid-nav-svg {
+  transform: translateY(-1.5px);
+}
+
+/* Text Label */
+.liquid-nav-text {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* Badge Counter */
+.liquid-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 9999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+  background: var(--liquid-badge-bg-idle);
+  color: var(--liquid-badge-color-idle);
+  transition: all 0.3s ease;
+}
+
+.liquid-count-badge.badge-active {
+  background: var(--liquid-badge-bg-active);
+  color: var(--liquid-badge-color-active);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25);
+}
+
+/* Status Pulse Dot (e.g. for active downloads or notifications) */
+.liquid-pulse-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 8px #22c55e;
+  animation: liquidPulse 1.8s ease-in-out infinite;
+}
+
+/* Keyframe Animations */
+@keyframes liquidNavIntro {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 20px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@keyframes liquidPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.4);
+    opacity: 0.6;
+  }
+}
+
+@keyframes dockIconBounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.anim-bounce {
+  animation: dockIconBounce 1.5s infinite ease-in-out;
+}
