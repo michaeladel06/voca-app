@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Section } from '@/types';
 import { getSectionTheme } from '@/constants/sectionThemes';
 
@@ -50,12 +50,17 @@ export const SectionCard: React.FC<SectionCardProps> = ({
       <View style={styles.topHandleBar} />
 
       <View style={styles.cardContentRow}>
-        {/* Left Side: 3D Mascot Character standing freely on card */}
-        <View style={styles.mascotArea}>
-          <View style={styles.mascotFigure}>
-            <Text style={styles.mascotEmoji}>{theme.emoji}</Text>
+        {/* Left Side: 3D Floating Glass Emblem with Professional Vector Icon */}
+        <View style={styles.emblemArea}>
+          <View style={styles.glassEmblemBadge}>
+            <View style={styles.emblemSpecularSheen} />
+            <MaterialCommunityIcons
+              name={theme.icon as any}
+              size={42}
+              color="#FFFFFF"
+            />
           </View>
-          {/* Soft ground shadow underneath character's feet */}
+          {/* Soft 3D ground shadow underneath emblem */}
           <View style={styles.groundShadow} />
         </View>
 
@@ -93,9 +98,9 @@ export const SectionCard: React.FC<SectionCardProps> = ({
               {/* Frosted Translucent Mastery Box */}
               <View style={styles.skillBox}>
                 <View style={styles.skillBoxTop}>
-                  <Ionicons
+                  <MaterialCommunityIcons
                     name={theme.icon as any}
-                    size={14}
+                    size={16}
                     color="#FFFFFF"
                     style={{ marginRight: 6 }}
                   />
@@ -120,9 +125,9 @@ export const SectionCard: React.FC<SectionCardProps> = ({
                       ]}
                     />
                   </View>
-                  <Ionicons
+                  <MaterialCommunityIcons
                     name={theme.icon as any}
-                    size={10}
+                    size={12}
                     color="rgba(255, 255, 255, 0.6)"
                     style={{ marginLeft: 4 }}
                   />
@@ -188,30 +193,47 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  mascotArea: {
-    width: 105,
+  emblemArea: {
+    width: 96,
     alignItems: 'center',
     justifyContent: 'center',
     paddingRight: 6,
   },
-  mascotFigure: {
-    height: 110,
+  glassEmblemBadge: {
+    width: 78,
+    height: 78,
+    borderRadius: 26,
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.55)',
     justifyContent: 'center',
     alignItems: 'center',
+    position: 'relative',
+    overflow: 'hidden',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.16,
+    shadowRadius: 10,
+    elevation: 4,
+    ...(Platform.OS === 'web' ? {
+      backdropFilter: 'blur(12px)',
+      WebkitBackdropFilter: 'blur(12px)',
+    } : {}),
   },
-  mascotEmoji: {
-    fontSize: 66,
-    textAlign: 'center',
-    textShadowColor: 'rgba(0, 0, 0, 0.18)',
-    textShadowOffset: { width: 0, height: 4 },
-    textShadowRadius: 8,
+  emblemSpecularSheen: {
+    position: 'absolute',
+    top: 2,
+    width: 44,
+    height: 2,
+    borderRadius: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
   },
   groundShadow: {
-    width: 52,
-    height: 8,
-    borderRadius: 26,
+    width: 54,
+    height: 7,
+    borderRadius: 27,
     backgroundColor: 'rgba(0, 0, 0, 0.14)',
-    marginTop: -4,
+    marginTop: 6,
   },
   detailsArea: {
     flex: 1,

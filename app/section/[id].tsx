@@ -9,7 +9,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { useLocalSearchParams, router, useFocusEffect } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Section, Word } from '@/types';
 import { getSectionById, getWordsBySectionId } from '@/services/database';
 import { ProgressBar } from '@/components/ProgressBar';
@@ -156,7 +156,11 @@ export default function SectionDetailScreen() {
       <View style={[styles.heroCard, { backgroundColor: sectionBg }, Theme.shadows.md]}>
         <View style={styles.heroTop}>
           <View style={styles.heroIconWrapper}>
-            <Text style={{ fontSize: 34 }}>{theme?.emoji || '📚'}</Text>
+            <MaterialCommunityIcons
+              name={(theme?.icon as any) || 'book-open-page-variant'}
+              size={32}
+              color="#FFFFFF"
+            />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.heroTitle}>{section.title}</Text>
