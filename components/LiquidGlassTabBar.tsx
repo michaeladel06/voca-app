@@ -39,7 +39,7 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
   navigation,
 }) => {
   const insets = useSafeAreaInsets();
-  const [containerWidth, setContainerWidth] = useState(0);
+  const [containerWidth, setContainerWidth] = useState(360);
 
   // Animated index driven on Native UI Thread for 60/120 FPS buttery smoothness
   const animatedIndex = useRef(new Animated.Value(0)).current;
@@ -62,7 +62,7 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
 
   const handleContainerLayout = (e: LayoutChangeEvent) => {
     const w = e.nativeEvent.layout.width;
-    if (w > 0 && w !== containerWidth) {
+    if (w > 0 && Math.abs(w - containerWidth) > 1) {
       setContainerWidth(w);
     }
   };
@@ -84,7 +84,7 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
         {/* Specular Top Sheen Highlight */}
         <View style={styles.specularTopSheen} />
 
-        {/* Hardware-Accelerated Sliding Liquid Pill */}
+        {/* Frosted Translucent Liquid Glass Pill Indicator */}
         {tabWidth > 0 && (
           <Animated.View
             style={[
@@ -95,8 +95,12 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
               },
             ]}
           >
-            {/* Specular internal gloss line */}
+            {/* Inner glass refraction layer */}
+            <View style={styles.pillGlassHighlight} />
+            {/* Top specular edge gloss line */}
             <View style={styles.pillTopGloss} />
+            {/* Bottom ambient refraction reflection */}
+            <View style={styles.pillBottomReflection} />
           </Animated.View>
         )}
 
@@ -130,7 +134,7 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
                 <Ionicons
                   name={(isFocused ? tab.icon : `${tab.icon}-outline`) as any}
                   size={20}
-                  color={isFocused ? '#FFFFFF' : '#64748B'}
+                  color={isFocused ? '#4F46E5' : '#64748B'}
                 />
                 <Text
                   style={[
@@ -164,25 +168,28 @@ const styles = StyleSheet.create({
     height: 62,
     borderRadius: 9999,
     backgroundColor: Platform.OS === 'web'
-      ? 'rgba(255, 255, 255, 0.82)'
-      : 'rgba(255, 255, 255, 0.94)',
+      ? 'rgba(255, 255, 255, 0.76)'
+      : 'rgba(255, 255, 255, 0.90)',
     borderWidth: 1.2,
-    borderColor: 'rgba(255, 255, 255, 0.95)',
+    borderColor: 'rgba(255, 255, 255, 0.92)',
     position: 'relative',
     overflow: 'hidden',
     justifyContent: 'center',
-    paddingHorizontal: 6,
     shadowColor: '#6366F1',
     shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.18,
+    shadowOpacity: 0.16,
     shadowRadius: 24,
     elevation: 10,
+    ...(Platform.OS === 'web' ? {
+      backdropFilter: 'blur(24px) saturate(180%)',
+      WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+    } : {}),
   },
   specularTopSheen: {
     position: 'absolute',
     top: 0,
-    left: '12%',
-    right: '12%',
+    left: '10%',
+    right: '10%',
     height: 1.5,
     backgroundColor: 'rgba(255, 255, 255, 0.95)',
     borderRadius: 1,
@@ -194,23 +201,42 @@ const styles = StyleSheet.create({
     bottom: 5,
     left: 6,
     borderRadius: 9999,
-    backgroundColor: '#6366F1',
+    backgroundColor: 'rgba(99, 102, 241, 0.16)',
+    borderWidth: 1.2,
+    borderColor: 'rgba(99, 102, 241, 0.32)',
     zIndex: 1,
-    shadowColor: '#4F46E5',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    elevation: 4,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.45)',
+    shadowColor: '#6366F1',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.22,
+    shadowRadius: 10,
+    elevation: 3,
+    overflow: 'hidden',
+    ...(Platform.OS === 'web' ? {
+      backdropFilter: 'blur(16px)',
+      WebkitBackdropFilter: 'blur(16px)',
+    } : {}),
+  },
+  pillGlassHighlight: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: 9999,
+    backgroundColor: 'rgba(255, 255, 255, 0.25)',
   },
   pillTopGloss: {
     position: 'absolute',
     top: 1,
-    left: 12,
-    right: 12,
+    left: 14,
+    right: 14,
+    height: 1.5,
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+    borderRadius: 1,
+  },
+  pillBottomReflection: {
+    position: 'absolute',
+    bottom: 1.5,
+    left: 18,
+    right: 18,
     height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.7)',
+    backgroundColor: 'rgba(255, 255, 255, 0.35)',
     borderRadius: 1,
   },
   tabsRow: {
@@ -218,6 +244,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-around',
     height: '100%',
+    paddingHorizontal: 6,
     zIndex: 2,
   },
   tabItem: {
@@ -230,13 +257,14 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     fontSize: 13,
-    fontWeight: '700',
     letterSpacing: 0.2,
   },
   tabLabelActive: {
-    color: '#FFFFFF',
+    color: '#4F46E5',
+    fontWeight: '800',
   },
   tabLabelInactive: {
     color: '#64748B',
+    fontWeight: '600',
   },
 });
