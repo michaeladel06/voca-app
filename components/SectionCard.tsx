@@ -46,8 +46,8 @@ export const SectionCard: React.FC<SectionCardProps> = ({
       {/* Frosted Glass Blur Overlay for Locked Cards */}
       {isLocked && (
         <BlurView
-          intensity={80}
-          tint="default"
+          intensity={55}
+          tint="dark"
           blurMethod="dimezisBlurView"
           experimentalBlurMethod="dimezisBlurView"
           style={styles.lockedBlurOverlay}
@@ -260,7 +260,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     borderTopLeftRadius: 38,
     borderTopRightRadius: 38,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: 'rgba(0, 0, 0, 0.08)',
     zIndex: 5,
     ...(Platform.OS === 'web' ? {
       backdropFilter: 'blur(16px)',
