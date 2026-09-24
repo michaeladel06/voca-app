@@ -89,12 +89,7 @@ export const SectionCard: React.FC<SectionCardProps> = ({
               {/* Frosted Translucent Mastery Box */}
               <View style={styles.skillBox}>
                 <View style={styles.skillBoxTop}>
-                  <Image
-                    source={{ uri: theme.icon3dUrl }}
-                    style={{ width: 18, height: 18, marginRight: 6 }}
-                    resizeMode="contain"
-                  />
-                  <View style={{ flex: 1 }}>
+                  <View style={{ flex: 1, paddingRight: 8 }}>
                     <Text style={styles.skillBoxTitle} numberOfLines={1}>
                       {totalWords > 0 ? `${section.title} Mastery` : section.title}
                     </Text>
@@ -102,24 +97,24 @@ export const SectionCard: React.FC<SectionCardProps> = ({
                       {totalWords > 0 ? `${wordsCompleted}/${totalWords} words completed` : '0 words'}
                     </Text>
                   </View>
+                  <View style={styles.percentBadge}>
+                    <Text style={styles.percentText}>{percentage}%</Text>
+                  </View>
                 </View>
 
-                {/* Progress Row */}
-                <View style={styles.skillBoxProgressRow}>
-                  <Text style={styles.percentText}>{percentage}%</Text>
-                  <View style={styles.progressBarTrack}>
-                    <View
-                      style={[
-                        styles.progressBarFill,
-                        { width: `${Math.min(100, Math.max(percentage, totalWords > 0 ? 8 : 0))}%` },
-                      ]}
-                    />
+                {/* Sleek Rounded 3D Capsule Progress Bar */}
+                <View style={styles.progressBarTrack}>
+                  <View
+                    style={[
+                      styles.progressBarFill,
+                      {
+                        width: `${Math.min(100, Math.max(percentage, totalWords > 0 ? 6 : 0))}%`,
+                        backgroundColor: percentage === 100 ? '#FDE047' : '#FFFFFF',
+                      },
+                    ]}
+                  >
+                    <View style={styles.progressBarShine} />
                   </View>
-                  <Image
-                    source={{ uri: theme.icon3dUrl }}
-                    style={{ width: 12, height: 12, marginLeft: 4 }}
-                    resizeMode="contain"
-                  />
                 </View>
               </View>
 
@@ -243,13 +238,13 @@ const styles = StyleSheet.create({
     textShadowRadius: 3,
   },
   skillBox: {
-    backgroundColor: 'rgba(0, 0, 0, 0.13)',
+    backgroundColor: 'rgba(0, 0, 0, 0.14)',
     borderRadius: 16,
-    paddingVertical: 9,
+    paddingVertical: 10,
     paddingHorizontal: 12,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: 'rgba(255, 255, 255, 0.14)',
     ...(Platform.OS === 'web' ? {
       backdropFilter: 'blur(8px)',
     } : {}),
@@ -257,7 +252,8 @@ const styles = StyleSheet.create({
   skillBoxTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 6,
+    justifyContent: 'space-between',
+    marginBottom: 8,
   },
   skillBoxTitle: {
     fontSize: 12,
@@ -267,30 +263,46 @@ const styles = StyleSheet.create({
   skillBoxSubtitle: {
     fontSize: 10,
     fontWeight: '500',
-    color: 'rgba(255, 255, 255, 0.72)',
+    color: 'rgba(255, 255, 255, 0.76)',
     marginTop: 1,
   },
-  skillBoxProgressRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  percentBadge: {
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.28)',
   },
   percentText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '800',
     color: '#FFFFFF',
+    letterSpacing: 0.3,
   },
   progressBarTrack: {
-    flex: 1,
-    height: 4.5,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255, 255, 255, 0.28)',
+    width: '100%',
+    height: 7,
+    borderRadius: 999,
+    backgroundColor: 'rgba(0, 0, 0, 0.22)',
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
   },
   progressBarFill: {
     height: '100%',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 3,
+    borderRadius: 999,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  progressBarShine: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 2.5,
+    backgroundColor: 'rgba(255, 255, 255, 0.45)',
+    borderRadius: 999,
   },
   actionRow: {
     flexDirection: 'row',
