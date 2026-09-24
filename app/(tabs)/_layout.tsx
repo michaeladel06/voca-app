@@ -7,6 +7,7 @@ export default function TabLayout() {
       tabBar={(props) => <LiquidGlassTabBar {...props} />}
       screenOptions={{
         headerShown: false,
+        animation: 'fade',
       }}
     >
       <Tabs.Screen

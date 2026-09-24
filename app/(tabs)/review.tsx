@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
   View,
@@ -23,11 +23,9 @@ export default function ReviewScreen() {
     setWords(list);
   };
 
-  useFocusEffect(
-    useCallback(() => {
-      loadReviewData();
-    }, [])
-  );
+  useEffect(() => {
+    loadReviewData();
+  }, []);
 
   const onRefresh = async () => {
     setRefreshing(true);

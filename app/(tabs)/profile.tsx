@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
   View,
@@ -8,7 +8,7 @@ import {
   Alert,
   RefreshControl,
 } from 'react-native';
-import { useFocusEffect, router } from 'expo-router';
+import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { UserProfile, Section } from '@/types';
 import { getUserProfile, getSections, getSyncQueue, resetAllData } from '@/services/database';
@@ -33,11 +33,9 @@ export default function ProfileScreen() {
     setPendingSyncs(queue.length);
   };
 
-  useFocusEffect(
-    useCallback(() => {
-      loadProfile();
-    }, [])
-  );
+  useEffect(() => {
+    loadProfile();
+  }, []);
 
   const onRefresh = async () => {
     setRefreshing(true);
