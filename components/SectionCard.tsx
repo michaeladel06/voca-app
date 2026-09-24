@@ -106,59 +106,72 @@ export const SectionCard: React.FC<SectionCardProps> = ({
             </TouchableOpacity>
           </View>
 
-          {/* Frosted Translucent Mastery Box */}
-          <View style={styles.skillBox}>
-            <View style={styles.skillBoxTop}>
-              <Ionicons
-                name={mascot.icon as any}
-                size={14}
-                color="#FFFFFF"
-                style={{ marginRight: 6 }}
-              />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.skillBoxTitle} numberOfLines={1}>
-                  {totalWords > 0 ? `${titleMain} Skill` : 'Empty Topic'}
-                </Text>
-                <Text style={styles.skillBoxSubtitle} numberOfLines={1}>
-                  {totalWords > 0 ? `${wordsCompleted}/${totalWords} mastered` : 'Waiting for words'}
-                </Text>
+          {isLocked ? (
+            /* Big Glassy Lock Sign */
+            <View style={styles.glassyLockBox}>
+              <View style={styles.lockTopSheen} />
+              <View style={styles.lockCircleGlow}>
+                <Ionicons name="lock-closed" size={26} color="#FFFFFF" />
               </View>
+              <Text style={styles.glassyLockText}>LOCKED</Text>
             </View>
+          ) : (
+            <>
+              {/* Frosted Translucent Mastery Box */}
+              <View style={styles.skillBox}>
+                <View style={styles.skillBoxTop}>
+                  <Ionicons
+                    name={mascot.icon as any}
+                    size={14}
+                    color="#FFFFFF"
+                    style={{ marginRight: 6 }}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.skillBoxTitle} numberOfLines={1}>
+                      {totalWords > 0 ? `${titleMain} Skill` : 'Empty Topic'}
+                    </Text>
+                    <Text style={styles.skillBoxSubtitle} numberOfLines={1}>
+                      {totalWords > 0 ? `${wordsCompleted}/${totalWords} mastered` : 'Waiting for words'}
+                    </Text>
+                  </View>
+                </View>
 
-            {/* Progress Row */}
-            <View style={styles.skillBoxProgressRow}>
-              <Text style={styles.percentText}>{percentage}%</Text>
-              <View style={styles.progressBarTrack}>
-                <View
-                  style={[
-                    styles.progressBarFill,
-                    { width: `${Math.min(100, Math.max(percentage, totalWords > 0 ? 8 : 0))}%` },
-                  ]}
-                />
+                {/* Progress Row */}
+                <View style={styles.skillBoxProgressRow}>
+                  <Text style={styles.percentText}>{percentage}%</Text>
+                  <View style={styles.progressBarTrack}>
+                    <View
+                      style={[
+                        styles.progressBarFill,
+                        { width: `${Math.min(100, Math.max(percentage, totalWords > 0 ? 8 : 0))}%` },
+                      ]}
+                    />
+                  </View>
+                  <Ionicons
+                    name={mascot.icon as any}
+                    size={10}
+                    color="rgba(255, 255, 255, 0.6)"
+                    style={{ marginLeft: 4 }}
+                  />
+                </View>
               </View>
-              <Ionicons
-                name={mascot.icon as any}
-                size={10}
-                color="rgba(255, 255, 255, 0.6)"
-                style={{ marginLeft: 4 }}
-              />
-            </View>
-          </View>
 
-          {/* Bottom Action Row: Profile/Roadmap label + Circular Play Button */}
-          <View style={styles.actionRow}>
-            <Text style={styles.actionLabel}>
-              {isLocked ? 'Locked' : totalWords > 0 ? 'Roadmap' : '+ Add Words'}
-            </Text>
-            <View style={styles.playButtonCircle}>
-              <Ionicons
-                name={isLocked ? 'lock-closed' : 'play'}
-                size={13}
-                color="#FFFFFF"
-                style={{ marginLeft: isLocked ? 0 : 2 }}
-              />
-            </View>
-          </View>
+              {/* Bottom Action Row: Profile/Roadmap label + Circular Play Button */}
+              <View style={styles.actionRow}>
+                <Text style={styles.actionLabel}>
+                  {totalWords > 0 ? 'Roadmap' : '+ Add Words'}
+                </Text>
+                <View style={styles.playButtonCircle}>
+                  <Ionicons
+                    name="play"
+                    size={13}
+                    color="#FFFFFF"
+                    style={{ marginLeft: 2 }}
+                  />
+                </View>
+              </View>
+            </>
+          )}
         </View>
 
         {/* Far Right 3-Dots Card Slider Indicator */}
@@ -260,6 +273,59 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     color: 'rgba(255, 255, 255, 0.82)',
     marginTop: 2,
+  },
+  glassyLockBox: {
+    backgroundColor: 'rgba(0, 0, 0, 0.12)',
+    borderRadius: 20,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    marginVertical: 4,
+    borderWidth: 1.2,
+    borderColor: 'rgba(255, 255, 255, 0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+    overflow: 'hidden',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 10,
+    elevation: 3,
+    ...(Platform.OS === 'web' ? {
+      backdropFilter: 'blur(16px)',
+      WebkitBackdropFilter: 'blur(16px)',
+    } : {}),
+  },
+  lockTopSheen: {
+    position: 'absolute',
+    top: 0,
+    left: '15%',
+    right: '15%',
+    height: 1.5,
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+    borderRadius: 1,
+  },
+  lockCircleGlow: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.55)',
+    shadowColor: '#FFFFFF',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+    marginBottom: 6,
+  },
+  glassyLockText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
   },
   skillBox: {
     backgroundColor: 'rgba(0, 0, 0, 0.13)',
