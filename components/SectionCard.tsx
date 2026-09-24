@@ -44,6 +44,26 @@ export const SectionCard: React.FC<SectionCardProps> = ({
       {/* Top subtle white pill handle */}
       <View style={styles.topHandleBar} />
 
+      {/* Top Center Title Header across full card width */}
+      <View style={styles.cardHeaderRow}>
+        <View style={styles.titleColumn}>
+          <Text style={styles.titleText} numberOfLines={1}>
+            {section.title}
+          </Text>
+          <Text style={styles.subtitleText} numberOfLines={1}>
+            {section.title_ar ? `${section.title_ar} • ` : ''}{totalWords} {totalWords === 1 ? 'Word' : 'Words'}
+          </Text>
+        </View>
+
+        <TouchableOpacity hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} style={styles.starButton}>
+          <Ionicons
+            name={isCompleted ? 'star' : isLocked ? 'lock-closed' : 'star'}
+            size={22}
+            color={isCompleted ? '#FDE047' : 'rgba(255, 255, 255, 0.85)'}
+          />
+        </TouchableOpacity>
+      </View>
+
       <View style={styles.cardContentRow}>
         {/* Left Side: 3D Colorful Mascot/Icon standing freely on card */}
         <View style={styles.emblemArea}>
@@ -56,27 +76,8 @@ export const SectionCard: React.FC<SectionCardProps> = ({
           <View style={styles.groundShadow} />
         </View>
 
-        {/* Right Side: Details, Star, Mastery Box & Play Button */}
+        {/* Right Side: Details, Mastery Box & Play Button */}
         <View style={styles.detailsArea}>
-          {/* Header Row: Title & Star */}
-          <View style={styles.headerRow}>
-            <View style={styles.titleColumn}>
-              <Text style={styles.titleText} numberOfLines={1}>
-                {section.title}
-              </Text>
-              <Text style={styles.subtitleText} numberOfLines={1}>
-                {section.title_ar ? `${section.title_ar} • ` : ''}{totalWords} {totalWords === 1 ? 'Word' : 'Words'}
-              </Text>
-            </View>
-
-            <TouchableOpacity hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Ionicons
-                name={isCompleted ? 'star' : isLocked ? 'lock-closed' : 'star'}
-                size={22}
-                color={isCompleted ? '#FDE047' : 'rgba(255, 255, 255, 0.85)'}
-              />
-            </TouchableOpacity>
-          </View>
 
           {isLocked ? (
             /* Big Pure White Lock Icon Only - No circle background, zero gray */
@@ -199,27 +200,36 @@ const styles = StyleSheet.create({
     paddingLeft: 4,
     paddingRight: 10,
   },
-  headerRow: {
+  cardHeaderRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+    position: 'relative',
+    paddingHorizontal: 36,
   },
   titleColumn: {
-    flex: 1,
-    paddingRight: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   titleText: {
-    fontSize: 20,
+    fontSize: 21,
     fontWeight: '800',
     color: '#FFFFFF',
     letterSpacing: -0.3,
+    textAlign: 'center',
   },
   subtitleText: {
     fontSize: 13,
     fontWeight: '600',
     color: 'rgba(255, 255, 255, 0.88)',
     marginTop: 2,
+    textAlign: 'center',
+  },
+  starButton: {
+    position: 'absolute',
+    right: 4,
+    top: 2,
   },
   lockSignContainer: {
     alignItems: 'center',
