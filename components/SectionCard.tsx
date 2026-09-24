@@ -2,38 +2,13 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Section } from '@/types';
+import { getSectionTheme } from '@/constants/sectionThemes';
 
 interface SectionCardProps {
   section: Section;
   index: number;
   onPress: (section: Section) => void;
 }
-
-const MASCOTS = [
-  { emoji: '🎅', role: 'Magic Guy', icon: 'sparkles' },
-  { emoji: '🧔‍♂️', role: "Santa's delivery guy", icon: 'flash' },
-  { emoji: '🦌', role: "Swift scout", icon: 'snow' },
-  { emoji: '🧙‍♂️', role: 'Spell caster', icon: 'flame' },
-  { emoji: '🦊', role: 'Clever guide', icon: 'leaf' },
-  { emoji: '🧑‍🚀', role: 'Star voyager', icon: 'planet' },
-  { emoji: '🦁', role: 'Kingdom guard', icon: 'shield' },
-  { emoji: '🦉', role: 'Night scholar', icon: 'book' },
-  { emoji: '👨‍🍳', role: 'Flavor artist', icon: 'restaurant' },
-  { emoji: '🤖', role: 'Cyber unit', icon: 'hardware-chip' },
-  { emoji: '🐼', role: 'Zen master', icon: 'heart' },
-  { emoji: '🦸‍♂️', role: 'City defender', icon: 'trophy' },
-];
-
-const CARD_COLORS = [
-  '#27966A', // Emerald / Pine Green (Match Santa card in image)
-  '#EEA638', // Warm Amber / Honey Orange (Match Delivery Guy card in image)
-  '#7CA5D8', // Pastel Sky / Periwinkle Blue (Match Reindeer card in image)
-  '#E8687A', // Coral Pink
-  '#876BCE', // Lavender Violet
-  '#26A59E', // Mint Aqua Teal
-  '#E57E37', // Tangelo
-  '#5977D4', // Deep Cornflower Blue
-];
 
 export const SectionCard: React.FC<SectionCardProps> = ({
   section,
@@ -49,8 +24,9 @@ export const SectionCard: React.FC<SectionCardProps> = ({
     ? Math.round((wordsCompleted / totalWords) * 100)
     : isCompleted ? 100 : 0;
 
-  const mascot = MASCOTS[index % MASCOTS.length];
-  const bgColor = section.color || CARD_COLORS[index % CARD_COLORS.length];
+  // Retrieve topic-tailored 3D cartoon icon and vibrant theme
+  const theme = getSectionTheme(section.title, index);
+  const bgColor = section.color || theme.color;
 
   // Split title into two words for two-tone typography (e.g. Saint Nicholas / Daily Adjectives)
   const titleParts = (section.title || '').trim().split(' ');
@@ -77,7 +53,7 @@ export const SectionCard: React.FC<SectionCardProps> = ({
         {/* Left Side: 3D Mascot Character standing freely on card */}
         <View style={styles.mascotArea}>
           <View style={styles.mascotFigure}>
-            <Text style={styles.mascotEmoji}>{mascot.emoji}</Text>
+            <Text style={styles.mascotEmoji}>{theme.emoji}</Text>
           </View>
           {/* Soft ground shadow underneath character's feet */}
           <View style={styles.groundShadow} />
@@ -118,17 +94,17 @@ export const SectionCard: React.FC<SectionCardProps> = ({
               <View style={styles.skillBox}>
                 <View style={styles.skillBoxTop}>
                   <Ionicons
-                    name={mascot.icon as any}
+                    name={theme.icon as any}
                     size={14}
                     color="#FFFFFF"
                     style={{ marginRight: 6 }}
                   />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.skillBoxTitle} numberOfLines={1}>
-                      {totalWords > 0 ? `${titleMain} Skill` : 'Empty Topic'}
+                      {totalWords > 0 ? `${titleMain} Mastery` : 'Empty Topic'}
                     </Text>
                     <Text style={styles.skillBoxSubtitle} numberOfLines={1}>
-                      {totalWords > 0 ? `${wordsCompleted}/${totalWords} mastered` : 'Waiting for words'}
+                      {totalWords > 0 ? `${wordsCompleted}/${totalWords} mastered • ${theme.role}` : 'Waiting for words'}
                     </Text>
                   </View>
                 </View>
@@ -145,7 +121,7 @@ export const SectionCard: React.FC<SectionCardProps> = ({
                     />
                   </View>
                   <Ionicons
-                    name={mascot.icon as any}
+                    name={theme.icon as any}
                     size={10}
                     color="rgba(255, 255, 255, 0.6)"
                     style={{ marginLeft: 4 }}

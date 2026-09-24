@@ -14,6 +14,7 @@ import { Section, Word } from '@/types';
 import { getSectionById, getWordsBySectionId } from '@/services/database';
 import { ProgressBar } from '@/components/ProgressBar';
 import { Theme } from '@/constants/Theme';
+import { getSectionTheme } from '@/constants/sectionThemes';
 
 interface LessonNode {
   id: string;
@@ -146,13 +147,16 @@ export default function SectionDetailScreen() {
   const completedLessons = lessons.filter((l) => l.status === 'completed').length;
   const roadmapProgress = lessons.length > 0 ? completedLessons / lessons.length : 0;
 
+  const theme = section ? getSectionTheme(section.title, section.order_index) : null;
+  const sectionBg = section?.color || theme?.color || Theme.colors.primary;
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       {/* Hero Header Card */}
-      <View style={[styles.heroCard, { backgroundColor: section.color || Theme.colors.primary }, Theme.shadows.md]}>
+      <View style={[styles.heroCard, { backgroundColor: sectionBg }, Theme.shadows.md]}>
         <View style={styles.heroTop}>
           <View style={styles.heroIconWrapper}>
-            <Ionicons name={(section.icon as any) || 'book'} size={32} color="#FFFFFF" />
+            <Text style={{ fontSize: 34 }}>{theme?.emoji || '📚'}</Text>
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.heroTitle}>{section.title}</Text>
