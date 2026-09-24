@@ -17,7 +17,7 @@ const TEST_ATTEMPTS_KEY = '@voca_test_attempts';
 const SYNC_QUEUE_KEY = '@voca_sync_queue';
 const CUSTOM_WORDS_KEY = '@voca_custom_words';
 
-const SCHEMA_VERSION_KEY = '@voca_schema_version_book_64';
+const SCHEMA_VERSION_KEY = '@voca_schema_version_situational_verbs_v2';
 
 export async function getDb(): Promise<any> {
   return null;

@@ -5,11 +5,6 @@ export interface SectionTopicTheme {
 }
 
 export const SECTION_THEMES: Record<string, SectionTopicTheme> = {
-  "Verbs": {
-    "icon3dUrl": "https://cdn.jsdelivr.net/gh/Tarikul-Islam-Anik/Animated-Fluent-Emojis@master/Emojis/Objects/Running%20Shoe.png",
-    "role": "Action & Motion",
-    "color": "#27966A"
-  },
   "Adjectives": {
     "icon3dUrl": "https://cdn.jsdelivr.net/gh/Tarikul-Islam-Anik/Animated-Fluent-Emojis@master/Emojis/Activities/Artist%20Palette.png",
     "role": "Magic & Traits",

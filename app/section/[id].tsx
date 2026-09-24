@@ -65,27 +65,52 @@ export default function SectionDetailScreen() {
   const WORDS_PER_LESSON = 20;
 
   if (words.length > 0) {
-    const totalVocabLessons = Math.ceil(words.length / WORDS_PER_LESSON);
+    const generalWords = words.filter((w) => w.part_of_speech !== 'Verb');
+    const verbWords = words.filter((w) => w.part_of_speech === 'Verb');
 
-    for (let i = 0; i < totalVocabLessons; i++) {
-      const s = i * WORDS_PER_LESSON;
-      const e = Math.min((i + 1) * WORDS_PER_LESSON, words.length);
-      const count = e - s;
+    if (generalWords.length > 0) {
+      const totalVocabLessons = Math.ceil(generalWords.length / WORDS_PER_LESSON);
 
-      // Completed if section words_completed >= e
+      for (let i = 0; i < totalVocabLessons; i++) {
+        const s = i * WORDS_PER_LESSON;
+        const e = Math.min((i + 1) * WORDS_PER_LESSON, generalWords.length);
+        const count = e - s;
+
+        // Completed if section words_completed >= e
+        const isCompleted = (section.words_completed || 0) >= e;
+        // Available if previous lesson completed or i === 0
+        const isAvailable = i === 0 || (section.words_completed || 0) >= s;
+
+        lessons.push({
+          id: `lesson_vocab_${i + 1}`,
+          number: i + 1,
+          title: `Lesson ${i + 1}: Core Vocabulary (${s + 1} - ${e})`,
+          type: 'vocab',
+          icon: 'book',
+          startIdx: s,
+          endIdx: e,
+          wordCount: count,
+          status: isCompleted ? 'completed' : isAvailable ? 'available' : 'locked',
+        });
+      }
+    }
+
+    // If section contains Action Verbs for this situation, build a dedicated Action Verbs lesson!
+    if (verbWords.length > 0) {
+      const s = generalWords.length;
+      const e = words.length;
       const isCompleted = (section.words_completed || 0) >= e;
-      // Available if previous lesson completed or i === 0
-      const isAvailable = i === 0 || (section.words_completed || 0) >= s;
+      const isAvailable = generalWords.length === 0 || (section.words_completed || 0) >= s;
 
       lessons.push({
-        id: `lesson_vocab_${i + 1}`,
-        number: i + 1,
-        title: `Lesson ${i + 1}: Vocabulary (${s + 1} - ${e})`,
+        id: 'lesson_action_verbs',
+        number: lessons.length + 1,
+        title: `Lesson ${lessons.length + 1}: Action Verbs (${verbWords.length} Verbs)`,
         type: 'vocab',
-        icon: 'book',
+        icon: 'flash',
         startIdx: s,
         endIdx: e,
-        wordCount: count,
+        wordCount: verbWords.length,
         status: isCompleted ? 'completed' : isAvailable ? 'available' : 'locked',
       });
     }
@@ -290,7 +315,9 @@ export default function SectionDetailScreen() {
                     </View>
 
                     <Text style={styles.lessonSubtitle}>
-                      {lesson.type === 'vocab'
+                      {lesson.id === 'lesson_action_verbs'
+                        ? `${lesson.wordCount} essential action verbs used in this situation`
+                        : lesson.type === 'vocab'
                         ? `${lesson.wordCount} vocabulary items with audio & Arabic meanings`
                         : lesson.type === 'practice'
                         ? 'Reinforce words with interactive quizzes'
