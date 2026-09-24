@@ -1,6 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { View, Text, StyleSheet, TouchableOpacity, Image, Platform } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Section } from '@/types';
 import { getSectionTheme } from '@/constants/sectionThemes';
 
@@ -24,7 +24,7 @@ export const SectionCard: React.FC<SectionCardProps> = ({
     ? Math.round((wordsCompleted / totalWords) * 100)
     : isCompleted ? 100 : 0;
 
-  // Retrieve topic-tailored 3D cartoon icon and vibrant theme
+  // Retrieve topic-tailored 3D colorful icon and vibrant theme
   const theme = getSectionTheme(section.title, index);
   const bgColor = section.color || theme.color;
 
@@ -50,17 +50,14 @@ export const SectionCard: React.FC<SectionCardProps> = ({
       <View style={styles.topHandleBar} />
 
       <View style={styles.cardContentRow}>
-        {/* Left Side: 3D Floating Glass Emblem with Professional Vector Icon */}
+        {/* Left Side: 3D Colorful Mascot/Icon standing freely on card */}
         <View style={styles.emblemArea}>
-          <View style={styles.glassEmblemBadge}>
-            <View style={styles.emblemSpecularSheen} />
-            <MaterialCommunityIcons
-              name={theme.icon as any}
-              size={42}
-              color="#FFFFFF"
-            />
-          </View>
-          {/* Soft 3D ground shadow underneath emblem */}
+          <Image
+            source={{ uri: theme.icon3dUrl }}
+            style={styles.icon3dImage}
+            resizeMode="contain"
+          />
+          {/* Soft 3D ground shadow underneath */}
           <View style={styles.groundShadow} />
         </View>
 
@@ -98,11 +95,10 @@ export const SectionCard: React.FC<SectionCardProps> = ({
               {/* Frosted Translucent Mastery Box */}
               <View style={styles.skillBox}>
                 <View style={styles.skillBoxTop}>
-                  <MaterialCommunityIcons
-                    name={theme.icon as any}
-                    size={16}
-                    color="#FFFFFF"
-                    style={{ marginRight: 6 }}
+                  <Image
+                    source={{ uri: theme.icon3dUrl }}
+                    style={{ width: 18, height: 18, marginRight: 6 }}
+                    resizeMode="contain"
                   />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.skillBoxTitle} numberOfLines={1}>
@@ -125,11 +121,10 @@ export const SectionCard: React.FC<SectionCardProps> = ({
                       ]}
                     />
                   </View>
-                  <MaterialCommunityIcons
-                    name={theme.icon as any}
-                    size={12}
-                    color="rgba(255, 255, 255, 0.6)"
-                    style={{ marginLeft: 4 }}
+                  <Image
+                    source={{ uri: theme.icon3dUrl }}
+                    style={{ width: 12, height: 12, marginLeft: 4 }}
+                    resizeMode="contain"
                   />
                 </View>
               </View>
@@ -194,46 +189,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   emblemArea: {
-    width: 96,
+    width: 105,
     alignItems: 'center',
     justifyContent: 'center',
     paddingRight: 6,
   },
-  glassEmblemBadge: {
-    width: 78,
-    height: 78,
-    borderRadius: 26,
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.55)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    position: 'relative',
-    overflow: 'hidden',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.16,
-    shadowRadius: 10,
-    elevation: 4,
-    ...(Platform.OS === 'web' ? {
-      backdropFilter: 'blur(12px)',
-      WebkitBackdropFilter: 'blur(12px)',
-    } : {}),
-  },
-  emblemSpecularSheen: {
-    position: 'absolute',
-    top: 2,
-    width: 44,
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+  icon3dImage: {
+    width: 82,
+    height: 82,
   },
   groundShadow: {
-    width: 54,
-    height: 7,
-    borderRadius: 27,
+    width: 56,
+    height: 8,
+    borderRadius: 28,
     backgroundColor: 'rgba(0, 0, 0, 0.14)',
-    marginTop: 6,
+    marginTop: -2,
   },
   detailsArea: {
     flex: 1,

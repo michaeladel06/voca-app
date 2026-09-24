@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   Alert,
   ActivityIndicator,
+  Image,
 } from 'react-native';
 import { useLocalSearchParams, router, useFocusEffect } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -156,11 +157,15 @@ export default function SectionDetailScreen() {
       <View style={[styles.heroCard, { backgroundColor: sectionBg }, Theme.shadows.md]}>
         <View style={styles.heroTop}>
           <View style={styles.heroIconWrapper}>
-            <MaterialCommunityIcons
-              name={(theme?.icon as any) || 'book-open-page-variant'}
-              size={32}
-              color="#FFFFFF"
-            />
+            {theme?.icon3dUrl ? (
+              <Image
+                source={{ uri: theme.icon3dUrl }}
+                style={{ width: 44, height: 44 }}
+                resizeMode="contain"
+              />
+            ) : (
+              <Ionicons name="book" size={32} color="#FFFFFF" />
+            )}
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.heroTitle}>{section.title}</Text>
