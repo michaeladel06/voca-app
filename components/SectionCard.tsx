@@ -1,7 +1,7 @@
 import { getSectionTheme } from '@/constants/sectionThemes';
 import { Section } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
-import { BlurView } from 'expo-blur';
+import { BlurView, BlurTargetView } from 'expo-blur';
 import React from 'react';
 import { Image, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
@@ -16,6 +16,7 @@ export const SectionCard: React.FC<SectionCardProps> = ({
   index,
   onPress,
 }) => {
+  const blurTargetRef = React.useRef<View>(null);
   const isLocked = section.status === 'locked';
   const isCompleted = section.status === 'completed';
   const totalWords = section.total_words || 0;
@@ -43,13 +44,16 @@ export const SectionCard: React.FC<SectionCardProps> = ({
         },
       ]}
     >
+      {/* Native Blur Target for Android */}
+      <BlurTargetView ref={blurTargetRef} style={StyleSheet.absoluteFill} />
+
       {/* Frosted Glass Blur Overlay for Locked Cards */}
       {isLocked && (
         <BlurView
           intensity={60}
           tint="dark"
           blurMethod="dimezisBlurView"
-          experimentalBlurMethod="dimezisBlurView"
+          blurTarget={blurTargetRef}
           style={styles.lockedBlurOverlay}
         />
       )}
