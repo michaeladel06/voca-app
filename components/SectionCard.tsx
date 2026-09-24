@@ -1,6 +1,7 @@
 import { getSectionTheme } from '@/constants/sectionThemes';
 import { Section } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
+import { BlurView } from 'expo-blur';
 import React from 'react';
 import { Image, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
@@ -38,9 +39,19 @@ export const SectionCard: React.FC<SectionCardProps> = ({
           backgroundColor: bgColor,
           marginTop: index === 0 ? 0 : -32,
           zIndex: index + 1,
+          overflow: isLocked ? 'hidden' : 'visible',
         },
       ]}
     >
+      {/* Frosted Glass Blur Overlay for Locked Cards */}
+      {isLocked && (
+        <BlurView
+          intensity={Platform.OS === 'android' ? 45 : 30}
+          tint="dark"
+          style={styles.lockedBlurOverlay}
+        />
+      )}
+
       {/* Top subtle white pill handle */}
       <View style={styles.topHandleBar} />
 
@@ -163,6 +174,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.45)',
     alignSelf: 'center',
     marginBottom: 12,
+    zIndex: 20,
   },
   cardContentRow: {
     flexDirection: 'row',
@@ -201,6 +213,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     position: 'relative',
     paddingHorizontal: 36,
+    zIndex: 20,
   },
   titleColumn: {
     alignItems: 'center',
@@ -234,7 +247,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    zIndex: 10,
+    zIndex: 20,
+  },
+  lockedBlurOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderTopLeftRadius: 38,
+    borderTopRightRadius: 38,
+    backgroundColor: 'rgba(0, 0, 0, 0.28)',
+    zIndex: 5,
+    ...(Platform.OS === 'web' ? {
+      backdropFilter: 'blur(10px)',
+      WebkitBackdropFilter: 'blur(10px)',
+    } : {}),
   },
   glassyLockText: {
     fontSize: 12,
