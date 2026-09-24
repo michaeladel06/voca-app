@@ -1,8 +1,8 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image, Platform } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { Section } from '@/types';
 import { getSectionTheme } from '@/constants/sectionThemes';
+import { Section } from '@/types';
+import { Ionicons } from '@expo/vector-icons';
+import React from 'react';
+import { Image, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 interface SectionCardProps {
   section: Section;
@@ -76,66 +76,63 @@ export const SectionCard: React.FC<SectionCardProps> = ({
           <View style={styles.groundShadow} />
         </View>
 
-        {/* Right Side: Details, Mastery Box & Play Button */}
-        <View style={styles.detailsArea}>
+        {isLocked ? (
+          /* Big Pure White Lock Icon Only - centered across entire card */
+          <View style={styles.lockSignContainer} pointerEvents="none">
+            <Ionicons name="lock-closed" size={42} color="#FFFFFF" />
+            <Text style={styles.glassyLockText}>LOCKED</Text>
+          </View>
+        ) : (
+          /* Right Side: Details, Mastery Box & Play Button */
+          <View style={styles.detailsArea}>
+            {/* Frosted Translucent Mastery Box */}
+            <View style={styles.skillBox}>
+              <View style={styles.skillBoxTop}>
+                <View style={{ flex: 1, paddingRight: 8 }}>
+                  <Text style={styles.skillBoxTitle} numberOfLines={1}>
+                    {totalWords > 0 ? `${section.title} Mastery` : section.title}
+                  </Text>
+                  <Text style={styles.skillBoxSubtitle} numberOfLines={1}>
+                    {totalWords > 0 ? `${wordsCompleted}/${totalWords} words completed` : '0 words'}
+                  </Text>
+                </View>
+                <View style={styles.percentBadge}>
+                  <Text style={styles.percentText}>{percentage}%</Text>
+                </View>
+              </View>
 
-          {isLocked ? (
-            /* Big Pure White Lock Icon Only - No circle background, zero gray */
-            <View style={styles.lockSignContainer}>
-              <Ionicons name="lock-closed" size={38} color="#FFFFFF" />
-              <Text style={styles.glassyLockText}>LOCKED</Text>
+              {/* Sleek Rounded 3D Capsule Progress Bar */}
+              <View style={styles.progressBarTrack}>
+                <View
+                  style={[
+                    styles.progressBarFill,
+                    {
+                      width: `${Math.min(100, Math.max(percentage, totalWords > 0 ? 6 : 0))}%`,
+                      backgroundColor: percentage === 100 ? '#FDE047' : '#FFFFFF',
+                    },
+                  ]}
+                >
+                  <View style={styles.progressBarShine} />
+                </View>
+              </View>
             </View>
-          ) : (
-            <>
-              {/* Frosted Translucent Mastery Box */}
-              <View style={styles.skillBox}>
-                <View style={styles.skillBoxTop}>
-                  <View style={{ flex: 1, paddingRight: 8 }}>
-                    <Text style={styles.skillBoxTitle} numberOfLines={1}>
-                      {totalWords > 0 ? `${section.title} Mastery` : section.title}
-                    </Text>
-                    <Text style={styles.skillBoxSubtitle} numberOfLines={1}>
-                      {totalWords > 0 ? `${wordsCompleted}/${totalWords} words completed` : '0 words'}
-                    </Text>
-                  </View>
-                  <View style={styles.percentBadge}>
-                    <Text style={styles.percentText}>{percentage}%</Text>
-                  </View>
-                </View>
 
-                {/* Sleek Rounded 3D Capsule Progress Bar */}
-                <View style={styles.progressBarTrack}>
-                  <View
-                    style={[
-                      styles.progressBarFill,
-                      {
-                        width: `${Math.min(100, Math.max(percentage, totalWords > 0 ? 6 : 0))}%`,
-                        backgroundColor: percentage === 100 ? '#FDE047' : '#FFFFFF',
-                      },
-                    ]}
-                  >
-                    <View style={styles.progressBarShine} />
-                  </View>
-                </View>
+            {/* Bottom Action Row: Profile/Roadmap label + Circular Play Button */}
+            <View style={styles.actionRow}>
+              <Text style={styles.actionLabel}>
+                {totalWords > 0 ? 'Roadmap' : '+ Add Words'}
+              </Text>
+              <View style={styles.playButtonCircle}>
+                <Ionicons
+                  name="play"
+                  size={13}
+                  color="#FFFFFF"
+                  style={{ marginLeft: 2 }}
+                />
               </View>
-
-              {/* Bottom Action Row: Profile/Roadmap label + Circular Play Button */}
-              <View style={styles.actionRow}>
-                <Text style={styles.actionLabel}>
-                  {totalWords > 0 ? 'Roadmap' : '+ Add Words'}
-                </Text>
-                <View style={styles.playButtonCircle}>
-                  <Ionicons
-                    name="play"
-                    size={13}
-                    color="#FFFFFF"
-                    style={{ marginLeft: 2 }}
-                  />
-                </View>
-              </View>
-            </>
-          )}
-        </View>
+            </View>
+          </View>
+        )}
 
         {/* Far Right 3-Dots Card Slider Indicator */}
         <View style={styles.dotsIndicator}>
@@ -177,6 +174,8 @@ const styles = StyleSheet.create({
   cardContentRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    position: 'relative',
+    minHeight: 88,
   },
   emblemArea: {
     width: 105,
@@ -184,7 +183,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingRight: 6,
     alignSelf: 'flex-start',
-    marginTop: -32,
+    marginTop: -20,
   },
   icon3dImage: {
     width: 84,
@@ -234,10 +233,15 @@ const styles = StyleSheet.create({
     top: 2,
   },
   lockSignContainer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 14,
     gap: 6,
+    zIndex: 10,
   },
   glassyLockText: {
     fontSize: 12,
