@@ -133,13 +133,6 @@ export const SectionCard: React.FC<SectionCardProps> = ({
             </View>
           </View>
         )}
-
-        {/* Far Right 3-Dots Card Slider Indicator */}
-        <View style={styles.dotsIndicator}>
-          <View style={styles.miniDot} />
-          <View style={[styles.miniDot, styles.miniDotActive]} />
-          <View style={styles.miniDot} />
-        </View>
       </View>
     </TouchableOpacity>
   );
@@ -340,22 +333,5 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.55)',
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  dotsIndicator: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3.5,
-    paddingLeft: 2,
-  },
-  miniDot: {
-    width: 3.5,
-    height: 3.5,
-    borderRadius: 2,
-    backgroundColor: 'rgba(0, 0, 0, 0.18)',
-  },
-  miniDotActive: {
-    height: 8,
-    borderRadius: 3,
-    backgroundColor: 'rgba(0, 0, 0, 0.3)',
   },
 });
