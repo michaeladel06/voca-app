@@ -28,11 +28,6 @@ export const SectionCard: React.FC<SectionCardProps> = ({
   const theme = getSectionTheme(section.title, index);
   const bgColor = section.color || theme.color;
 
-  // Split title into two words for two-tone typography (e.g. Saint Nicholas / Daily Adjectives)
-  const titleParts = (section.title || '').trim().split(' ');
-  const titlePrefix = titleParts.length > 1 ? titleParts[0] : 'Topic';
-  const titleMain = titleParts.length > 1 ? titleParts.slice(1).join(' ') : titleParts[0];
-
   return (
     <TouchableOpacity
       activeOpacity={0.92}
@@ -67,12 +62,13 @@ export const SectionCard: React.FC<SectionCardProps> = ({
           <View style={styles.headerRow}>
             <View style={styles.titleColumn}>
               <Text style={styles.titleText} numberOfLines={1}>
-                <Text style={styles.titleLight}>{titlePrefix} </Text>
-                <Text style={styles.titleBold}>{titleMain}</Text>
+                {section.title}
               </Text>
-              <Text style={styles.subtitleText} numberOfLines={1}>
-                {section.title_ar} {totalWords > 0 ? `• ${totalWords} Words` : '• Blank'}
-              </Text>
+              {Boolean(section.title_ar) && (
+                <Text style={styles.subtitleText} numberOfLines={1}>
+                  {section.title_ar}
+                </Text>
+              )}
             </View>
 
             <TouchableOpacity hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
@@ -102,10 +98,10 @@ export const SectionCard: React.FC<SectionCardProps> = ({
                   />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.skillBoxTitle} numberOfLines={1}>
-                      {totalWords > 0 ? `${titleMain} Mastery` : 'Empty Topic'}
+                      {totalWords > 0 ? `${section.title} Mastery` : section.title}
                     </Text>
                     <Text style={styles.skillBoxSubtitle} numberOfLines={1}>
-                      {totalWords > 0 ? `${wordsCompleted}/${totalWords} mastered • ${theme.role}` : 'Waiting for words'}
+                      {totalWords > 0 ? `${wordsCompleted}/${totalWords} words completed` : '0 words'}
                     </Text>
                   </View>
                 </View>
@@ -221,22 +217,15 @@ const styles = StyleSheet.create({
     paddingRight: 6,
   },
   titleText: {
-    fontSize: 19,
-    color: '#FFFFFF',
-    letterSpacing: -0.2,
-  },
-  titleLight: {
-    fontWeight: '400',
-    color: 'rgba(255, 255, 255, 0.95)',
-  },
-  titleBold: {
+    fontSize: 20,
     fontWeight: '800',
     color: '#FFFFFF',
+    letterSpacing: -0.3,
   },
   subtitleText: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: 'rgba(255, 255, 255, 0.82)',
+    fontSize: 13,
+    fontWeight: '600',
+    color: 'rgba(255, 255, 255, 0.88)',
     marginTop: 2,
   },
   lockSignContainer: {
