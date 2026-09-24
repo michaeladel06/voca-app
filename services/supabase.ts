@@ -6,11 +6,28 @@ import { getSyncQueue, clearSyncQueue, getUserProfile } from './database';
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://voca-app.supabase.co';
 const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.dummy_key';
 
+const isNodeSSR = typeof window === 'undefined';
+
+const ssrSafeStorage = {
+  getItem: async (key: string): Promise<string | null> => {
+    if (isNodeSSR) return null;
+    return AsyncStorage.getItem(key);
+  },
+  setItem: async (key: string, value: string): Promise<void> => {
+    if (isNodeSSR) return;
+    return AsyncStorage.setItem(key, value);
+  },
+  removeItem: async (key: string): Promise<void> => {
+    if (isNodeSSR) return;
+    return AsyncStorage.removeItem(key);
+  },
+};
+
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: {
-    storage: AsyncStorage,
-    autoRefreshToken: true,
-    persistSession: true,
+    storage: ssrSafeStorage,
+    autoRefreshToken: !isNodeSSR,
+    persistSession: !isNodeSSR,
     detectSessionInUrl: false,
   },
 });
