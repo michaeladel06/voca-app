@@ -107,11 +107,11 @@ export const SectionCard: React.FC<SectionCardProps> = ({
           </View>
 
           {isLocked ? (
-            /* Big Glassy Lock Sign */
-            <View style={styles.glassyLockBox}>
-              <View style={styles.lockTopSheen} />
-              <View style={styles.lockCircleGlow}>
-                <Ionicons name="lock-closed" size={26} color="#FFFFFF" />
+            /* Big Glassy Lock Sign Only - Pure Luminous Glass, No Gray Background Box */
+            <View style={styles.lockSignContainer}>
+              <View style={styles.lockMedallion}>
+                <View style={styles.medallionSheen} />
+                <Ionicons name="lock-closed" size={30} color="#FFFFFF" />
               </View>
               <Text style={styles.glassyLockText}>LOCKED</Text>
             </View>
@@ -274,58 +274,51 @@ const styles = StyleSheet.create({
     color: 'rgba(255, 255, 255, 0.82)',
     marginTop: 2,
   },
-  glassyLockBox: {
-    backgroundColor: 'rgba(0, 0, 0, 0.12)',
-    borderRadius: 20,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    marginVertical: 4,
-    borderWidth: 1.2,
-    borderColor: 'rgba(255, 255, 255, 0.35)',
+  lockSignContainer: {
     alignItems: 'center',
     justifyContent: 'center',
+    paddingVertical: 10,
+    marginVertical: 4,
+  },
+  lockMedallion: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: 'rgba(255, 255, 255, 0.28)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.72)',
+    justifyContent: 'center',
+    alignItems: 'center',
     position: 'relative',
     overflow: 'hidden',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
+    shadowOpacity: 0.16,
     shadowRadius: 10,
-    elevation: 3,
+    elevation: 4,
+    marginBottom: 6,
     ...(Platform.OS === 'web' ? {
       backdropFilter: 'blur(16px)',
       WebkitBackdropFilter: 'blur(16px)',
     } : {}),
   },
-  lockTopSheen: {
+  medallionSheen: {
     position: 'absolute',
-    top: 0,
-    left: '15%',
-    right: '15%',
-    height: 1.5,
-    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+    top: 2,
+    width: 32,
+    height: 2,
     borderRadius: 1,
-  },
-  lockCircleGlow: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.55)',
-    shadowColor: '#FFFFFF',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    marginBottom: 6,
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
   },
   glassyLockText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: '#FFFFFF',
-    letterSpacing: 1.2,
+    letterSpacing: 1.5,
     textTransform: 'uppercase',
+    textShadowColor: 'rgba(0, 0, 0, 0.15)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
   skillBox: {
     backgroundColor: 'rgba(0, 0, 0, 0.13)',
