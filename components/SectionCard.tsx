@@ -183,10 +183,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingRight: 6,
+    marginTop: -12,
   },
   icon3dImage: {
-    width: 82,
-    height: 82,
+    width: 84,
+    height: 84,
   },
   groundShadow: {
     width: 56,
