@@ -107,12 +107,9 @@ export const SectionCard: React.FC<SectionCardProps> = ({
           </View>
 
           {isLocked ? (
-            /* Big Glassy Lock Sign Only - Pure Luminous Glass, No Gray Background Box */
+            /* Big Pure White Lock Icon Only - No circle background, zero gray */
             <View style={styles.lockSignContainer}>
-              <View style={styles.lockMedallion}>
-                <View style={styles.medallionSheen} />
-                <Ionicons name="lock-closed" size={30} color="#FFFFFF" />
-              </View>
+              <Ionicons name="lock-closed" size={38} color="#FFFFFF" />
               <Text style={styles.glassyLockText}>LOCKED</Text>
             </View>
           ) : (
@@ -277,38 +274,8 @@ const styles = StyleSheet.create({
   lockSignContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
-    marginVertical: 4,
-  },
-  lockMedallion: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: 'rgba(255, 255, 255, 0.28)',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.72)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    position: 'relative',
-    overflow: 'hidden',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.16,
-    shadowRadius: 10,
-    elevation: 4,
-    marginBottom: 6,
-    ...(Platform.OS === 'web' ? {
-      backdropFilter: 'blur(16px)',
-      WebkitBackdropFilter: 'blur(16px)',
-    } : {}),
-  },
-  medallionSheen: {
-    position: 'absolute',
-    top: 2,
-    width: 32,
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    paddingVertical: 14,
+    gap: 6,
   },
   glassyLockText: {
     fontSize: 12,
