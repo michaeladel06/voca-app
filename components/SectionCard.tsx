@@ -184,7 +184,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingRight: 6,
     alignSelf: 'flex-start',
-    marginTop: -44,
+    marginTop: -32,
   },
   icon3dImage: {
     width: 84,
