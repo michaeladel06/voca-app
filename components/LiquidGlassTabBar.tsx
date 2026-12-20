@@ -7,6 +7,7 @@ import {
   Animated,
   Platform,
   LayoutChangeEvent,
+  Dimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,9 +30,30 @@ export interface LiquidGlassTabBarProps {
 }
 
 const TABS = [
-  { name: 'index', label: 'Sections', icon: 'albums' },
-  { name: 'review', label: 'Review', icon: 'bookmark' },
-  { name: 'profile', label: 'Profile', icon: 'person' },
+  {
+    name: 'index',
+    label: 'Sections',
+    icon: 'albums',
+    color: '#229E67', // Emerald Green (matches Card 1 Saint Nicholas)
+    bgTint: 'rgba(34, 158, 103, 0.12)',
+    borderTint: 'rgba(34, 158, 103, 0.28)',
+  },
+  {
+    name: 'review',
+    label: 'Review',
+    icon: 'bookmark',
+    color: '#D97706', // Honey Amber Gold (matches Card 2 Brother Kababik)
+    bgTint: 'rgba(217, 119, 6, 0.12)',
+    borderTint: 'rgba(217, 119, 6, 0.28)',
+  },
+  {
+    name: 'profile',
+    label: 'Profile',
+    icon: 'person',
+    color: '#4F75E2', // Soft Azure Blue (matches Card 3 Deer Vixen)
+    bgTint: 'rgba(79, 117, 226, 0.12)',
+    borderTint: 'rgba(79, 117, 226, 0.28)',
+  },
 ];
 
 export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
@@ -39,7 +61,11 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
   navigation,
 }) => {
   const insets = useSafeAreaInsets();
-  const [containerWidth, setContainerWidth] = useState(360);
+  // Pre-calculate width from screen dimensions for frame-zero positioning
+  // onLayout only corrects if the actual size differs (e.g., iPad split view)
+  const screenWidth = Dimensions.get('window').width;
+  const preCalcWidth = Math.min(screenWidth - 40, 390);
+  const [containerWidth, setContainerWidth] = useState(preCalcWidth);
 
   // Animated index driven on Native UI Thread for 60/120 FPS buttery smoothness
   const animatedIndex = useRef(new Animated.Value(0)).current;
@@ -50,6 +76,8 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
     0,
     TABS.findIndex((t) => t.name === activeRouteName)
   );
+
+  const activeTab = TABS[targetIndex] || TABS[0];
 
   useEffect(() => {
     Animated.spring(animatedIndex, {
@@ -62,7 +90,7 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
 
   const handleContainerLayout = (e: LayoutChangeEvent) => {
     const w = e.nativeEvent.layout.width;
-    if (w > 0 && Math.abs(w - containerWidth) > 1) {
+    if (w > 0 && Math.abs(w - containerWidth) > 2) {
       setContainerWidth(w);
     }
   };
@@ -92,6 +120,9 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
               {
                 width: tabWidth,
                 transform: [{ translateX }],
+                backgroundColor: activeTab.bgTint,
+                borderColor: activeTab.borderTint,
+                shadowColor: activeTab.color,
               },
             ]}
           >
@@ -134,12 +165,14 @@ export const LiquidGlassTabBar: React.FC<LiquidGlassTabBarProps> = ({
                 <Ionicons
                   name={(isFocused ? tab.icon : `${tab.icon}-outline`) as any}
                   size={20}
-                  color={isFocused ? '#4F46E5' : '#64748B'}
+                  color={isFocused ? tab.color : '#64748B'}
                 />
                 <Text
                   style={[
                     styles.tabLabel,
-                    isFocused ? styles.tabLabelActive : styles.tabLabelInactive,
+                    isFocused
+                      ? [styles.tabLabelActive, { color: tab.color }]
+                      : styles.tabLabelInactive,
                   ]}
                   numberOfLines={1}
                 >
@@ -168,18 +201,18 @@ const styles = StyleSheet.create({
     height: 62,
     borderRadius: 9999,
     backgroundColor: Platform.OS === 'web'
-      ? 'rgba(255, 255, 255, 0.76)'
-      : 'rgba(255, 255, 255, 0.90)',
+      ? 'rgba(255, 255, 255, 0.82)'
+      : 'rgba(255, 255, 255, 0.94)',
     borderWidth: 1.2,
-    borderColor: 'rgba(255, 255, 255, 0.92)',
+    borderColor: 'rgba(255, 255, 255, 0.95)',
     position: 'relative',
     overflow: 'hidden',
     justifyContent: 'center',
-    shadowColor: '#6366F1',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.16,
-    shadowRadius: 24,
-    elevation: 10,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.08,
+    shadowRadius: 18,
+    elevation: 8,
     ...(Platform.OS === 'web' ? {
       backdropFilter: 'blur(24px) saturate(180%)',
       WebkitBackdropFilter: 'blur(24px) saturate(180%)',
@@ -201,13 +234,10 @@ const styles = StyleSheet.create({
     bottom: 5,
     left: 6,
     borderRadius: 9999,
-    backgroundColor: 'rgba(99, 102, 241, 0.16)',
     borderWidth: 1.2,
-    borderColor: 'rgba(99, 102, 241, 0.32)',
     zIndex: 1,
-    shadowColor: '#6366F1',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.22,
+    shadowOpacity: 0.20,
     shadowRadius: 10,
     elevation: 3,
     overflow: 'hidden',
@@ -219,7 +249,7 @@ const styles = StyleSheet.create({
   pillGlassHighlight: {
     ...StyleSheet.absoluteFill,
     borderRadius: 9999,
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+    backgroundColor: 'rgba(255, 255, 255, 0.35)',
   },
   pillTopGloss: {
     position: 'absolute',
@@ -256,15 +286,15 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   tabLabel: {
+    fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 13,
     letterSpacing: 0.2,
   },
   tabLabelActive: {
-    color: '#4F46E5',
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans-Bold',
   },
   tabLabelInactive: {
+    fontFamily: 'PlusJakartaSans-Medium',
     color: '#64748B',
-    fontWeight: '600',
   },
 });

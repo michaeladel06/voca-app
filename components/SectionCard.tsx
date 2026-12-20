@@ -1,9 +1,9 @@
-import { getSectionTheme } from '@/constants/sectionThemes';
+import { getSectionGradient, getSectionTheme } from '@/constants/sectionThemes';
 import { Section } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
-import { BlurView, BlurTargetView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
 import React from 'react';
-import { Image, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, Image, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 interface SectionCardProps {
   section: Section;
@@ -11,16 +11,35 @@ interface SectionCardProps {
   onPress: (section: Section) => void;
 }
 
-export const SectionCard: React.FC<SectionCardProps> = ({
+export const SectionCard: React.FC<SectionCardProps> = React.memo(({
   section,
   index,
   onPress,
 }) => {
-  const blurTargetRef = React.useRef<View>(null);
   const isLocked = section.status === 'locked';
   const isCompleted = section.status === 'completed';
   const totalWords = section.total_words || 0;
   const wordsCompleted = section.words_completed || 0;
+
+  const scaleAnim = React.useRef(new Animated.Value(1)).current;
+
+  const handlePressIn = () => {
+    Animated.spring(scaleAnim, {
+      toValue: 0.965,
+      speed: 40,
+      bounciness: 4,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    Animated.spring(scaleAnim, {
+      toValue: 1,
+      speed: 30,
+      bounciness: 6,
+      useNativeDriver: true,
+    }).start();
+  };
 
   const percentage = totalWords > 0
     ? Math.round((wordsCompleted / totalWords) * 100)
@@ -28,183 +47,257 @@ export const SectionCard: React.FC<SectionCardProps> = ({
 
   // Retrieve topic-tailored 3D colorful icon and vibrant theme
   const theme = getSectionTheme(section.title, index);
-  const bgColor = section.color || theme.color;
+  const gradient = getSectionGradient(section.color || section.title, index);
 
   return (
-    <TouchableOpacity
-      activeOpacity={0.92}
-      onPress={() => onPress(section)}
-      style={[
-        styles.cardContainer,
-        {
-          backgroundColor: bgColor,
-          marginTop: index === 0 ? 0 : -32,
-          zIndex: index + 1,
-          overflow: isLocked ? 'hidden' : 'visible',
-        },
-      ]}
+    <Animated.View
+      style={{
+        marginTop: index === 0 ? 0 : -64,
+        zIndex: index + 1,
+        transform: [{ scale: scaleAnim }],
+      }}
     >
-      {/* Native Blur Target for Android */}
-      <BlurTargetView ref={blurTargetRef} style={StyleSheet.absoluteFill} />
-
-      {/* Frosted Glass Blur Overlay for Locked Cards */}
-      {isLocked && (
-        <BlurView
-          intensity={60}
-          tint="dark"
-          blurMethod="dimezisBlurView"
-          blurTarget={blurTargetRef}
-          style={styles.lockedBlurOverlay}
+      <TouchableOpacity
+        activeOpacity={0.93}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        onPress={() => onPress(section)}
+        style={[
+          styles.cardContainer,
+          {
+            marginTop: 0,
+            zIndex: 1,
+            overflow: 'visible',
+          },
+        ]}
+      >
+        {/* Premium Luminous Gradient Background */}
+        <LinearGradient
+          colors={gradient}
+          locations={[0, 0.5, 1]}
+          start={{ x: 0.1, y: 0.1 }}
+          end={{ x: 0.9, y: 0.9 }}
+          style={styles.gradientBg}
         />
-      )}
 
-      {/* Top subtle white pill handle */}
-      <View style={styles.topHandleBar} />
+        {/* Top Specular Light Sheen Highlight */}
+        <LinearGradient
+          colors={['rgba(255, 255, 255, 0.18)', 'rgba(255, 255, 255, 0.02)', 'transparent']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          style={styles.specularSheen}
+        />
 
-      {/* Top Center Title Header across full card width */}
-      <View style={styles.cardHeaderRow}>
-        <View style={styles.titleColumn}>
-          <Text style={styles.titleText} numberOfLines={1}>
-            {section.title}
-          </Text>
-          <Text style={styles.subtitleText} numberOfLines={1}>
-            {section.title_ar ? `${section.title_ar} • ` : ''}{totalWords} {totalWords === 1 ? 'Word' : 'Words'}
-          </Text>
-        </View>
+        {/* Top subtle white pill handle */}
+        <View style={styles.topHandleBar} />
 
-        <TouchableOpacity hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} style={styles.starButton}>
-          <Ionicons
-            name={isCompleted ? 'star' : isLocked ? 'lock-closed' : 'star'}
-            size={22}
-            color={isCompleted ? '#FDE047' : 'rgba(255, 255, 255, 0.85)'}
-          />
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.cardContentRow}>
-        {/* Left Side: 3D Colorful Mascot/Icon standing freely on card */}
-        <View style={styles.emblemArea}>
-          <Image
-            source={{ uri: theme.icon3dUrl }}
-            style={styles.icon3dImage}
-            blurRadius={isLocked ? 12 : 0}
-            resizeMode="contain"
-          />
-          {/* Soft 3D ground shadow underneath */}
-          <View style={styles.groundShadow} />
-        </View>
-
-        {isLocked ? (
-          /* Big Pure White Lock Icon Only - centered across entire card */
-          <View style={styles.lockSignContainer} pointerEvents="none">
-            <Ionicons name="lock-closed" size={42} color="#FFFFFF" />
-            <Text style={styles.glassyLockText}>LOCKED</Text>
+        {/* Top Center Title Header across full card width */}
+        <View style={styles.cardHeaderRow}>
+          <View style={styles.titleColumn}>
+            <Text style={styles.titleText} numberOfLines={1}>
+              {section.title}
+            </Text>
+            <Text style={styles.subtitleText} numberOfLines={1}>
+              {section.title_ar ? (
+                <Text style={styles.arabicSubtitleText}>{section.title_ar} • </Text>
+              ) : null}
+              {totalWords} {totalWords === 1 ? 'Word' : 'Words'}
+            </Text>
           </View>
-        ) : (
-          /* Right Side: Details, Mastery Box & Play Button */
-          <View style={styles.detailsArea}>
-            {/* Frosted Translucent Mastery Box */}
-            <View style={styles.skillBox}>
-              <View style={styles.skillBoxTop}>
-                <View style={{ flex: 1, paddingRight: 8 }}>
-                  <Text style={styles.skillBoxTitle} numberOfLines={1}>
-                    {totalWords > 0 ? `${section.title} Mastery` : section.title}
-                  </Text>
-                  <Text style={styles.skillBoxSubtitle} numberOfLines={1}>
-                    {totalWords > 0 ? `${wordsCompleted}/${totalWords} words completed` : '0 words'}
-                  </Text>
+
+          <TouchableOpacity hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} style={styles.starButton}>
+            <Ionicons
+              name={isCompleted ? 'star' : isLocked ? 'lock-closed' : 'star'}
+              size={22}
+              color={isCompleted ? '#FDE047' : isLocked ? 'rgba(255, 255, 255, 0.65)' : 'rgba(255, 255, 255, 0.85)'}
+            />
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.cardContentRow}>
+          {/* Left Side: 3D Colorful Mascot/Icon standing freely on card */}
+          <View style={styles.emblemArea}>
+            <Image
+              source={theme.iconSource || { uri: theme.icon3dUrl }}
+              style={styles.icon3dImage}
+              resizeMode="contain"
+            />
+            {/* Soft 3D ground shadow underneath */}
+            <View style={styles.groundShadow} />
+          </View>
+
+          {isLocked ? (
+            /* Right Side: Locked Status Box */
+            <View style={styles.detailsArea}>
+              <View style={styles.skillBox}>
+                <View style={styles.skillBoxTop}>
+                  <View style={styles.skillIconBadge}>
+                    <Ionicons name="lock-closed" size={12} color="#FFFFFF" />
+                  </View>
+                  <View style={styles.skillTextCol}>
+                    <Text style={styles.skillBoxTitle} numberOfLines={1}>
+                      Locked Topic
+                    </Text>
+                    <Text style={styles.skillBoxSubtitle} numberOfLines={1}>
+                      Complete earlier topics
+                    </Text>
+                  </View>
                 </View>
-                <View style={styles.percentBadge}>
-                  <Text style={styles.percentText}>{percentage}%</Text>
+
+                <Text style={styles.percentTextBig}>0%</Text>
+
+                <View style={styles.progressBarTrack}>
+                  <Ionicons
+                    name="lock-closed"
+                    size={10}
+                    color="rgba(255, 255, 255, 0.65)"
+                    style={styles.progressBarEndIcon}
+                  />
                 </View>
               </View>
 
-              {/* Sleek Rounded 3D Capsule Progress Bar */}
-              <View style={styles.progressBarTrack}>
-                <View
-                  style={[
-                    styles.progressBarFill,
-                    {
-                      width: `${Math.min(100, Math.max(percentage, totalWords > 0 ? 6 : 0))}%`,
-                      backgroundColor: percentage === 100 ? '#FDE047' : '#FFFFFF',
-                    },
-                  ]}
-                >
-                  <View style={styles.progressBarShine} />
+              <View style={styles.actionRow}>
+                <Text style={styles.actionLabel}>Locked</Text>
+                <View style={styles.playButtonCircle}>
+                  <Ionicons name="lock-closed" size={12} color="#FFFFFF" />
                 </View>
               </View>
             </View>
+          ) : (
+            /* Right Side: Details, Mastery Box & Play Button */
+            <View style={styles.detailsArea}>
+              {/* Frosted Translucent Mastery Box */}
+              <View style={styles.skillBox}>
+                <View style={styles.skillBoxTop}>
+                  <View style={styles.skillIconBadge}>
+                    <Ionicons name="sparkles" size={12} color="#FFFFFF" />
+                  </View>
+                  <View style={styles.skillTextCol}>
+                    <Text style={styles.skillBoxTitle} numberOfLines={1}>
+                      {theme.role || `${section.title} Skill`}
+                    </Text>
+                    <Text style={styles.skillBoxSubtitle} numberOfLines={1}>
+                      {totalWords > 0 ? `${wordsCompleted}/${totalWords} words` : 'Vocabulary skill'}
+                    </Text>
+                  </View>
+                </View>
 
-            {/* Bottom Action Row: Profile/Roadmap label + Circular Play Button */}
-            <View style={styles.actionRow}>
-              <Text style={styles.actionLabel}>
-                {totalWords > 0 ? 'Roadmap' : '+ Add Words'}
-              </Text>
-              <View style={styles.playButtonCircle}>
-                <Ionicons
-                  name="play"
-                  size={13}
-                  color="#FFFFFF"
-                  style={{ marginLeft: 2 }}
-                />
+                {/* Bold Percentage */}
+                <Text style={styles.percentTextBig}>{percentage}%</Text>
+
+                {/* Sleek Progress Track with End Accent Icon */}
+                <View style={styles.progressBarTrack}>
+                  <View
+                    style={[
+                      styles.progressBarFill,
+                      {
+                        width: `${Math.min(100, Math.max(percentage, totalWords > 0 ? 6 : 0))}%`,
+                      },
+                    ]}
+                  />
+                  <Ionicons
+                    name="sparkles"
+                    size={10}
+                    color="rgba(255, 255, 255, 0.75)"
+                    style={styles.progressBarEndIcon}
+                  />
+                </View>
+              </View>
+
+              {/* Bottom Action Row: Roadmap on left + Circular Play Button on right */}
+              <View style={styles.actionRow}>
+                <Text style={styles.actionLabel}>
+                  {totalWords > 0 ? 'Roadmap' : '+ Add Words'}
+                </Text>
+                <View style={styles.playButtonCircle}>
+                  <Ionicons
+                    name="play"
+                    size={12}
+                    color="#FFFFFF"
+                    style={{ marginLeft: 2 }}
+                  />
+                </View>
               </View>
             </View>
-          </View>
-        )}
-      </View>
-    </TouchableOpacity>
+          )}
+        </View>
+      </TouchableOpacity>
+    </Animated.View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   cardContainer: {
     width: '100%',
-    borderTopLeftRadius: 38,
-    borderTopRightRadius: 38,
+    minHeight: 246,
+    marginTop: -64,
+    borderTopLeftRadius: 48,
+    borderTopRightRadius: 48,
     borderBottomLeftRadius: 0,
     borderBottomRightRadius: 0,
-    paddingTop: 14,
-    paddingBottom: 42,
+    paddingTop: 20,
+    paddingBottom: 78,
     paddingHorizontal: 22,
     overflow: 'visible',
     position: 'relative',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: -5 },
-    shadowOpacity: 0.14,
-    shadowRadius: 12,
+    shadowOpacity: 0.16,
+    shadowRadius: 14,
     elevation: 8,
+  },
+  gradientBg: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderTopLeftRadius: 48,
+    borderTopRightRadius: 48,
+  },
+
+  specularSheen: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 66,
+    borderTopLeftRadius: 48,
+    borderTopRightRadius: 48,
+    pointerEvents: 'none',
   },
   topHandleBar: {
     width: 58,
     height: 3.5,
     borderRadius: 2,
-    backgroundColor: 'rgba(255, 255, 255, 0.45)',
+    backgroundColor: 'rgba(255, 255, 255, 0.55)',
     alignSelf: 'center',
-    marginBottom: 12,
+    marginBottom: 14,
     zIndex: 20,
   },
   cardContentRow: {
     flexDirection: 'row',
     alignItems: 'center',
     position: 'relative',
-    minHeight: 88,
+    minHeight: 114,
+    zIndex: 10,
   },
   emblemArea: {
-    width: 105,
+    width: 122,
     alignItems: 'center',
     justifyContent: 'center',
     paddingRight: 6,
     alignSelf: 'flex-start',
-    marginTop: -20,
+    marginTop: -12,
   },
   icon3dImage: {
-    width: 84,
-    height: 84,
+    width: 110,
+    height: 110,
   },
   groundShadow: {
-    width: 56,
-    height: 8,
-    borderRadius: 28,
+    width: 76,
+    height: 10,
+    borderRadius: 30,
     backgroundColor: 'rgba(0, 0, 0, 0.14)',
     marginTop: -2,
   },
@@ -217,7 +310,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
+    marginBottom: 14,
     position: 'relative',
     paddingHorizontal: 36,
     zIndex: 20,
@@ -227,146 +320,135 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   titleText: {
-    fontSize: 21,
+    fontFamily: 'PlusJakartaSans-Bold',
+    fontSize: 22,
     fontWeight: '800',
     color: '#FFFFFF',
     letterSpacing: -0.3,
     textAlign: 'center',
+    textShadowColor: 'rgba(0, 0, 0, 0.22)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
   subtitleText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: 'rgba(255, 255, 255, 0.88)',
+    fontFamily: 'PlusJakartaSans-Medium',
+    fontSize: 14,
+    fontWeight: '500',
+    color: 'rgba(255, 255, 255, 0.95)',
     marginTop: 2,
     textAlign: 'center',
+    textShadowColor: 'rgba(0, 0, 0, 0.16)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
+  },
+  arabicSubtitleText: {
+    fontFamily: 'Cairo-Bold',
+    fontSize: 13,
+    color: 'rgba(255, 255, 255, 0.98)',
   },
   starButton: {
     position: 'absolute',
     right: 4,
     top: 2,
   },
-  lockSignContainer: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: 0,
-    bottom: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    zIndex: 20,
-  },
-  lockedBlurOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    borderTopLeftRadius: 38,
-    borderTopRightRadius: 38,
-    backgroundColor: 'rgba(0, 0, 0, 0.08)',
-    zIndex: 5,
-    ...(Platform.OS === 'web' ? {
-      backdropFilter: 'blur(16px)',
-      WebkitBackdropFilter: 'blur(16px)',
-    } : {}),
-  },
-  glassyLockText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
-    textShadowColor: 'rgba(0, 0, 0, 0.15)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
-  },
   skillBox: {
-    backgroundColor: 'rgba(0, 0, 0, 0.14)',
-    borderRadius: 16,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
+    backgroundColor: 'rgba(0, 0, 0, 0.16)',
+    borderRadius: 20,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
+    borderColor: 'rgba(255, 255, 255, 0.12)',
     ...(Platform.OS === 'web' ? {
-      backdropFilter: 'blur(8px)',
+      backdropFilter: 'blur(10px)',
+      WebkitBackdropFilter: 'blur(10px)',
     } : {}),
   },
   skillBoxTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
+    gap: 8,
+  },
+  skillIconBadge: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  skillTextCol: {
+    flex: 1,
   },
   skillBoxTitle: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '800',
     color: '#FFFFFF',
+    letterSpacing: -0.2,
   },
   skillBoxSubtitle: {
     fontSize: 10,
     fontWeight: '500',
-    color: 'rgba(255, 255, 255, 0.76)',
+    color: 'rgba(255, 255, 255, 0.72)',
     marginTop: 1,
   },
-  percentBadge: {
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
-    paddingHorizontal: 7,
-    paddingVertical: 2.5,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.28)',
-  },
-  percentText: {
-    fontSize: 11,
-    fontWeight: '800',
+  percentTextBig: {
+    fontSize: 16,
+    fontWeight: '900',
     color: '#FFFFFF',
-    letterSpacing: 0.3,
+    letterSpacing: -0.3,
+    marginTop: 8,
+    marginBottom: 6,
   },
   progressBarTrack: {
     width: '100%',
-    height: 7,
+    height: 5,
     borderRadius: 999,
-    backgroundColor: 'rgba(0, 0, 0, 0.22)',
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    backgroundColor: 'rgba(0, 0, 0, 0.24)',
+    position: 'relative',
+    justifyContent: 'center',
+    overflow: 'visible',
   },
   progressBarFill: {
     height: '100%',
     borderRadius: 999,
-    position: 'relative',
-    overflow: 'hidden',
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#FFFFFF',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.6,
+    shadowRadius: 3,
   },
-  progressBarShine: {
+  progressBarEndIcon: {
     position: 'absolute',
-    top: 0,
-    left: 0,
     right: 0,
-    height: 2.5,
-    backgroundColor: 'rgba(255, 255, 255, 0.45)',
-    borderRadius: 999,
+    top: -2.5,
   },
   actionRow: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 8,
+    paddingHorizontal: 4,
+    paddingTop: 2,
   },
   actionLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
-    color: 'rgba(255, 255, 255, 0.92)',
+    color: 'rgba(255, 255, 255, 0.88)',
+    letterSpacing: 0.2,
   },
   playButtonCircle: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: 'rgba(255, 255, 255, 0.38)',
+    backgroundColor: 'rgba(255, 255, 255, 0.35)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.55)',
     justifyContent: 'center',
     alignItems: 'center',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 4,
+    elevation: 2,
   },
 });

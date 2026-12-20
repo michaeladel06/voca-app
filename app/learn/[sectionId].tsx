@@ -6,16 +6,25 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Alert,
+  ScrollView,
+  Animated,
 } from 'react-native';
-import { useLocalSearchParams, router } from 'expo-router';
+import { useLocalSearchParams, router, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Word, WordStatus } from '@/types';
-import { getWordsBySectionId, updateWordStatus, markWordsCompleted } from '@/services/database';
+import { Word, WordStatus, Section } from '@/types';
+import {
+  getWordsBySectionId,
+  getSectionById,
+  updateWordStatus,
+  markWordsCompleted,
+} from '@/services/database';
 import { VocabCard } from '@/components/VocabCard';
-import { ProgressBar } from '@/components/ProgressBar';
 import { Theme } from '@/constants/Theme';
+import { getSectionTheme, getSectionGradient } from '@/constants/sectionThemes';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function LearnVocabScreen() {
+  const insets = useSafeAreaInsets();
   const { sectionId, start, end, lessonTitle } = useLocalSearchParams<{
     sectionId: string;
     start?: string;
@@ -24,13 +33,22 @@ export default function LearnVocabScreen() {
   }>();
 
   const [words, setWords] = useState<Word[]>([]);
+  const [section, setSection] = useState<Section | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
+
+  // Card slide transition animation
+  const cardFadeAnim = useState(new Animated.Value(1))[0];
+  const cardSlideAnim = useState(new Animated.Value(0))[0];
 
   useEffect(() => {
     async function load() {
       if (!sectionId) return;
-      const data = await getWordsBySectionId(sectionId);
+      const [data, sec] = await Promise.all([
+        getWordsBySectionId(sectionId),
+        getSectionById(sectionId),
+      ]);
+      if (sec) setSection(sec);
       if (start !== undefined && end !== undefined) {
         const s = parseInt(start, 10);
         const e = parseInt(end, 10);
@@ -43,10 +61,49 @@ export default function LearnVocabScreen() {
     load();
   }, [sectionId, start, end]);
 
+  const cardIndex = Math.max((section?.order_index || 1) - 1, 0);
+  const theme = section ? getSectionTheme(section.title, cardIndex) : null;
+  const gradient: [string, string, string] = section
+    ? getSectionGradient(section.color || section.title, cardIndex)
+    : ['#229E67', '#2BB377', '#1C8E5B'];
+  const primaryColor = gradient[0];
+  const darkColor = gradient[2];
+
+  const animateCardTransition = (callback: () => void) => {
+    Animated.parallel([
+      Animated.timing(cardFadeAnim, {
+        toValue: 0,
+        duration: 120,
+        useNativeDriver: true,
+      }),
+      Animated.timing(cardSlideAnim, {
+        toValue: -15,
+        duration: 120,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      callback();
+      cardSlideAnim.setValue(15);
+      Animated.parallel([
+        Animated.timing(cardFadeAnim, {
+          toValue: 1,
+          duration: 180,
+          useNativeDriver: true,
+        }),
+        Animated.spring(cardSlideAnim, {
+          toValue: 0,
+          speed: 20,
+          bounciness: 4,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    });
+  };
+
   if (loading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color={Theme.colors.primary} />
+        <ActivityIndicator size="large" color={primaryColor} />
       </View>
     );
   }
@@ -60,8 +117,9 @@ export default function LearnVocabScreen() {
           No vocabulary words are added to this section yet.
         </Text>
         <TouchableOpacity
+          activeOpacity={0.85}
           onPress={() => router.push('/admin' as any)}
-          style={styles.addWordBtn}
+          style={[styles.addWordBtn, { backgroundColor: primaryColor, borderBottomColor: darkColor }]}
         >
           <Ionicons name="add-circle-outline" size={18} color="#FFFFFF" />
           <Text style={styles.addWordBtnText}>Add Words in Admin</Text>
@@ -71,7 +129,7 @@ export default function LearnVocabScreen() {
   }
 
   const currentWord = words[currentIndex];
-  const progress = (currentIndex + 1) / words.length;
+  const progressPercent = Math.min(100, Math.round(((currentIndex + 1) / words.length) * 100));
 
   const handleStatusChange = async (status: WordStatus) => {
     await updateWordStatus(currentWord.id, status);
@@ -79,7 +137,8 @@ export default function LearnVocabScreen() {
     // If last word in this lesson
     if (currentIndex >= words.length - 1) {
       if (sectionId) {
-        await markWordsCompleted(sectionId, words.length);
+        const completedCount = end !== undefined ? parseInt(end, 10) : words.length;
+        await markWordsCompleted(sectionId, completedCount);
       }
       Alert.alert(
         `${lessonTitle || 'Lesson'} Completed! 🎉`,
@@ -96,75 +155,144 @@ export default function LearnVocabScreen() {
         ]
       );
     } else {
-      setCurrentIndex((prev) => prev + 1);
+      animateCardTransition(() => {
+        setCurrentIndex((prev) => prev + 1);
+      });
     }
   };
 
   const handlePrev = () => {
     if (currentIndex > 0) {
-      setCurrentIndex((prev) => prev - 1);
+      animateCardTransition(() => {
+        setCurrentIndex((prev) => prev - 1);
+      });
     }
   };
 
   const handleNext = () => {
     if (currentIndex < words.length - 1) {
-      setCurrentIndex((prev) => prev + 1);
+      animateCardTransition(() => {
+        setCurrentIndex((prev) => prev + 1);
+      });
     }
   };
 
   return (
     <View style={styles.container}>
-      {/* Top Header Progress */}
-      <View style={styles.header}>
-        <View style={styles.headerRow}>
-          <Text style={styles.headerCount}>
-            {lessonTitle || 'Vocabulary'} • Word {currentIndex + 1} of {words.length}
-          </Text>
+      <Stack.Screen options={{ headerShown: false }} />
+      {/* Top Header with Duolingo-style Progress Track */}
+      <View style={[styles.header, { paddingTop: Math.max(insets.top + 8, 16) }]}>
+        <View style={styles.headerTopRow}>
+          {/* 3D Round Back Button */}
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => router.back()}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            style={styles.backBtn}
+          >
+            <Ionicons name="arrow-back" size={20} color="#0F172A" />
+          </TouchableOpacity>
+
+          {/* Title & Counter */}
+          <View style={styles.headerTitleCol}>
+            <Text style={styles.headerLessonTitle} numberOfLines={1}>
+              {lessonTitle || section?.title || 'Vocabulary'}
+            </Text>
+            <Text style={styles.headerCounterText}>
+              Word {currentIndex + 1} of {words.length}
+            </Text>
+          </View>
+
+          {/* 3D Golden XP Pill */}
           <View style={styles.xpBonusPill}>
-            <Ionicons name="star" size={14} color="#F59E0B" />
+            <Ionicons name="star" size={14} color="#D97706" />
             <Text style={styles.xpBonusText}>+5 XP</Text>
           </View>
         </View>
 
-        <ProgressBar progress={progress} height={6} />
+        {/* Tactile Rounded Progress Track */}
+        <View style={styles.progressTrack}>
+          <View
+            style={[
+              styles.progressFill,
+              {
+                width: `${progressPercent}%`,
+                backgroundColor: primaryColor,
+              },
+            ]}
+          >
+            {/* Top Sheen */}
+            <View style={styles.progressSheen} />
+          </View>
+        </View>
       </View>
 
       {/* Main Flashcard View */}
-      <View style={styles.cardContainer}>
-        <VocabCard word={currentWord} onStatusChange={handleStatusChange} />
-      </View>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <Animated.View
+          style={[
+            styles.cardWrapper,
+            {
+              opacity: cardFadeAnim,
+              transform: [{ translateY: cardSlideAnim }],
+            },
+          ]}
+        >
+          <VocabCard
+            word={currentWord}
+            themeColor={primaryColor}
+            darkColor={darkColor}
+            onStatusChange={handleStatusChange}
+          />
+        </Animated.View>
+      </ScrollView>
 
-      {/* Navigation Footer */}
-      <View style={styles.footerNav}>
+      {/* Modern 3D Navigation Footer */}
+      <View style={[styles.footerNav, { paddingBottom: Math.max(insets.bottom + 8, 16) }]}>
         <TouchableOpacity
-          activeOpacity={0.7}
+          activeOpacity={0.85}
           disabled={currentIndex === 0}
           onPress={handlePrev}
           style={[styles.navBtn, currentIndex === 0 && styles.navBtnDisabled]}
         >
           <Ionicons
             name="arrow-back"
-            size={20}
-            color={currentIndex === 0 ? Theme.colors.textMuted : Theme.colors.textPrimary}
+            size={18}
+            color={currentIndex === 0 ? '#94A3B8' : '#0F172A'}
           />
           <Text style={[styles.navBtnText, currentIndex === 0 && styles.navTextDisabled]}>
             Previous
           </Text>
         </TouchableOpacity>
 
+        {/* Center Word Indicator Capsule */}
+        <View style={styles.stepCapsule}>
+          <Text style={styles.stepCapsuleText}>
+            {currentIndex + 1} / {words.length}
+          </Text>
+        </View>
+
         <TouchableOpacity
-          activeOpacity={0.7}
+          activeOpacity={0.85}
           disabled={currentIndex === words.length - 1}
           onPress={handleNext}
           style={[styles.navBtn, currentIndex === words.length - 1 && styles.navBtnDisabled]}
         >
-          <Text style={[styles.navBtnText, currentIndex === words.length - 1 && styles.navTextDisabled]}>
+          <Text
+            style={[
+              styles.navBtnText,
+              currentIndex === words.length - 1 && styles.navTextDisabled,
+            ]}
+          >
             Next
           </Text>
           <Ionicons
             name="arrow-forward"
-            size={20}
-            color={currentIndex === words.length - 1 ? Theme.colors.textMuted : Theme.colors.textPrimary}
+            size={18}
+            color={currentIndex === words.length - 1 ? '#94A3B8' : '#0F172A'}
           />
         </TouchableOpacity>
       </View>
@@ -175,105 +303,177 @@ export default function LearnVocabScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Theme.colors.background,
+    backgroundColor: '#F8FAFC',
   },
   centerContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
-    gap: 10,
+    gap: 12,
   },
   emptyTitle: {
+    fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 20,
-    fontWeight: '800',
-    color: Theme.colors.textPrimary,
+    color: '#0F172A',
   },
   emptyText: {
+    fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 14,
-    color: Theme.colors.textSecondary,
+    color: '#64748B',
     textAlign: 'center',
     marginBottom: 10,
   },
   addWordBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Theme.colors.primary,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: Theme.radius.lg,
-    gap: 6,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 20,
+    borderBottomWidth: 4,
+    gap: 8,
   },
   addWordBtnText: {
+    fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 14,
-    fontWeight: '700',
     color: '#FFFFFF',
   },
   header: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 8,
+    paddingHorizontal: 18,
+    paddingBottom: 14,
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: Theme.colors.cardBorder,
+    borderBottomColor: '#F1F5F9',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
+    zIndex: 10,
   },
-  headerRow: {
+  headerTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 14,
+    gap: 12,
   },
-  headerCount: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Theme.colors.textPrimary,
+  backBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderBottomWidth: 3,
+    borderBottomColor: '#CBD5E1',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitleCol: {
+    flex: 1,
+  },
+  headerLessonTitle: {
+    fontFamily: 'PlusJakartaSans-Bold',
+    fontSize: 15,
+    color: '#0F172A',
+    letterSpacing: -0.2,
+  },
+  headerCounterText: {
+    fontFamily: 'PlusJakartaSans-Medium',
+    fontSize: 12,
+    color: '#64748B',
+    marginTop: 2,
   },
   xpBonusPill: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FEF3C7',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: Theme.radius.full,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderBottomWidth: 2,
+    borderBottomColor: '#F59E0B',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 14,
     gap: 4,
   },
   xpBonusText: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans-Bold',
+    fontSize: 12,
     color: '#B45309',
   },
-  cardContainer: {
-    flex: 1,
+  progressTrack: {
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#E2E8F0',
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 5,
+    position: 'relative',
+  },
+  progressSheen: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 3,
+    backgroundColor: 'rgba(255, 255, 255, 0.45)',
+  },
+  scrollContent: {
     paddingHorizontal: 16,
-    justifyContent: 'center',
+    paddingVertical: 16,
+    alignItems: 'center',
+  },
+  cardWrapper: {
+    width: '100%',
+    maxWidth: 480,
   },
   footerNav: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
+    alignItems: 'center',
+    paddingHorizontal: 18,
+    paddingTop: 12,
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
-    borderTopColor: Theme.colors.cardBorder,
+    borderTopColor: '#F1F5F9',
   },
   navBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: Theme.radius.md,
-    backgroundColor: '#F1F5F9',
+    paddingVertical: 11,
+    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderBottomWidth: 3,
+    borderBottomColor: '#CBD5E1',
     gap: 6,
   },
   navBtnDisabled: {
     opacity: 0.4,
   },
   navBtnText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: Theme.colors.textPrimary,
+    fontFamily: 'PlusJakartaSans-Bold',
+    fontSize: 13,
+    color: '#0F172A',
   },
   navTextDisabled: {
-    color: Theme.colors.textMuted,
+    color: '#94A3B8',
+  },
+  stepCapsule: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+  },
+  stepCapsuleText: {
+    fontFamily: 'PlusJakartaSans-Bold',
+    fontSize: 12,
+    color: '#475569',
   },
 });

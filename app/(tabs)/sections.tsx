@@ -14,14 +14,19 @@ import { Section } from '@/types';
 import { getSections } from '@/services/database';
 import { ProgressBar } from '@/components/ProgressBar';
 import { Theme } from '@/constants/Theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+let cachedSectionsList: Section[] = [];
 
 export default function SectionsScreen() {
-  const [sections, setSections] = useState<Section[]>([]);
+  const insets = useSafeAreaInsets();
+  const [sections, setSections] = useState<Section[]>(cachedSectionsList);
   const [search, setSearch] = useState('');
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>('all');
 
   const loadSections = async () => {
     const list = await getSections();
+    cachedSectionsList = list;
     setSections(list);
   };
 
@@ -50,7 +55,19 @@ export default function SectionsScreen() {
       );
       return;
     }
-    router.push(`/section/${section.id}` as any);
+    router.push({
+      pathname: `/section/${section.id}`,
+      params: {
+        title: section.title,
+        title_ar: section.title_ar || '',
+        description: section.description || '',
+        color: section.color || '',
+        order_index: (section.order_index || 1).toString(),
+        total_words: (section.total_words || 0).toString(),
+        words_completed: (section.words_completed || 0).toString(),
+        status: section.status || 'available',
+      },
+    } as any);
   };
 
   const renderSectionItem = ({ item }: { item: Section }) => {
@@ -128,7 +145,7 @@ export default function SectionsScreen() {
   return (
     <View style={styles.container}>
       {/* Search Input */}
-      <View style={styles.searchBar}>
+      <View style={[styles.searchBar, { marginTop: Math.max(insets.top, 14) }]}>
         <Ionicons name="search-outline" size={18} color={Theme.colors.textMuted} />
         <TextInput
           placeholder="Search sections by name or topic..."
@@ -172,7 +189,10 @@ export default function SectionsScreen() {
         data={filteredSections}
         keyExtractor={(item) => item.id}
         renderItem={renderSectionItem}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[
+          styles.listContent,
+          { paddingBottom: Math.max(insets.bottom + 85, 120) },
+        ]}
         showsVerticalScrollIndicator={false}
       />
     </View>

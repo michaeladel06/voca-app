@@ -12,9 +12,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { Section } from '@/types';
 import { getSections, addXp } from '@/services/database';
 import { MistakeDetail } from './test/[sectionId]';
+import { playFailTestSound } from '@/services/soundEffects';
 import { Theme } from '@/constants/Theme';
+import { getSectionGradient } from '@/constants/sectionThemes';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function TestResultScreen() {
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{
     sectionId: string;
     score: string;
@@ -24,6 +28,7 @@ export default function TestResultScreen() {
     xpGained: string;
     newlyUnlocked: string;
     mistakesJson: string;
+    outOfLives?: string;
   }>();
 
   const [sections, setSections] = useState<Section[]>([]);
@@ -32,6 +37,7 @@ export default function TestResultScreen() {
 
   const score = parseInt(params.score || '0', 10);
   const passed = params.passed === '1';
+  const outOfLives = params.outOfLives === '1';
   const correctCount = parseInt(params.correctCount || '0', 10);
   const totalQuestions = parseInt(params.totalQuestions || '0', 10);
   const wrongCount = totalQuestions - correctCount;
@@ -53,9 +59,19 @@ export default function TestResultScreen() {
       setSections(list);
     }
     load();
-  }, []);
+    if (!passed) {
+      playFailTestSound();
+    }
+  }, [passed]);
 
   const currentSection = sections.find((s) => s.id === params.sectionId);
+  const cardIndex = Math.max((currentSection?.order_index || 1) - 1, 0);
+  const gradient = currentSection
+    ? getSectionGradient(currentSection.color || currentSection.title, cardIndex)
+    : ['#229E67', '#2BB377', '#1C8E5B'];
+  const primaryColor = gradient[0];
+  const darkColor = gradient[2];
+
   // Find next section in order
   const nextSection = currentSection
     ? sections.find((s) => s.order_index === currentSection.order_index + 1)
@@ -77,6 +93,12 @@ export default function TestResultScreen() {
     }
   };
 
+  const handlePractice = () => {
+    if (params.sectionId) {
+      router.replace(`/practice/${params.sectionId}` as any);
+    }
+  };
+
   const handleRetry = () => {
     if (params.sectionId) {
       router.replace(`/test/${params.sectionId}` as any);
@@ -88,19 +110,29 @@ export default function TestResultScreen() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={[
+        styles.content,
+        {
+          paddingTop: Math.max(insets.top + 16, 40),
+          paddingBottom: Math.max(insets.bottom + 24, 40),
+        },
+      ]}
+      showsVerticalScrollIndicator={false}
+    >
       {/* Result Hero Banner */}
       <View
         style={[
           styles.heroCard,
           passed ? styles.heroPassed : styles.heroFailed,
-          Theme.shadows.lg,
+          Theme.shadows.md,
         ]}
       >
-        <View style={styles.iconCircle}>
+        <View style={[styles.iconCircle, passed ? styles.iconCirclePassed : styles.iconCircleFailed]}>
           <Ionicons
-            name={passed ? 'trophy' : 'alert-circle'}
-            size={50}
+            name={passed ? 'trophy' : outOfLives ? 'heart-dislike' : 'alert-circle'}
+            size={46}
             color={passed ? '#10B981' : '#EF4444'}
           />
         </View>
@@ -109,9 +141,17 @@ export default function TestResultScreen() {
         <Text style={styles.scoreText}>
           {correctCount} / {totalQuestions}
         </Text>
-        <Text style={[styles.statusText, { color: passed ? '#065F46' : '#991B1B' }]}>
-          {score}% — {passed ? 'PASSED! 🎉' : 'TRY AGAIN'}
-        </Text>
+
+        {outOfLives ? (
+          <View style={styles.outOfLivesTag}>
+            <Ionicons name="heart-dislike" size={14} color="#EF4444" />
+            <Text style={styles.outOfLivesTagText}>OUT OF LIVES (3 MISTAKES) • EXAM FAILED</Text>
+          </View>
+        ) : (
+          <Text style={[styles.statusText, { color: passed ? '#065F46' : '#991B1B' }]}>
+            {score}% — {passed ? 'PASSED! 🎉' : 'TRY AGAIN'}
+          </Text>
+        )}
 
         {passed && newlyUnlocked && nextSection && (
           <View style={styles.unlockBanner}>
@@ -152,33 +192,33 @@ export default function TestResultScreen() {
 
         <View style={styles.statRow}>
           <View style={styles.statLeft}>
-            <Ionicons name="flag-outline" size={20} color={Theme.colors.primary} />
-            <Text style={styles.statLabel}>Required Passing Score</Text>
+            <Ionicons name="flag-outline" size={20} color={primaryColor} />
+            <Text style={styles.statLabel}>Passing Threshold</Text>
           </View>
           <Text style={styles.statValue}>{currentSection?.passing_score || 80}%</Text>
         </View>
       </View>
 
-      {/* Action Buttons */}
+      {/* 3D Tactile Action Buttons */}
       <View style={styles.actionButtons}>
         {mistakes.length > 0 && (
           <TouchableOpacity
-            activeOpacity={0.8}
+            activeOpacity={0.85}
             onPress={handleReviewMistakes}
             style={[styles.btn, styles.reviewMistakesBtn]}
           >
             <Ionicons name="eye-outline" size={18} color="#D97706" />
             <Text style={styles.reviewMistakesBtnText}>
-              Review Mistakes ({mistakes.length}) {!hasReviewedMistakes && '+10 XP'}
+              Review Mistakes ({mistakes.length}) {!hasReviewedMistakes && '• +10 XP'}
             </Text>
           </TouchableOpacity>
         )}
 
         {passed ? (
           <TouchableOpacity
-            activeOpacity={0.8}
+            activeOpacity={0.85}
             onPress={handleContinueNext}
-            style={[styles.btn, styles.primaryBtn]}
+            style={[styles.btn, styles.primaryBtn, { backgroundColor: primaryColor, borderBottomColor: darkColor }]}
           >
             <Text style={styles.primaryBtnText}>
               {nextSection ? 'Continue to Next Section' : 'Return to Journey'}
@@ -186,22 +226,33 @@ export default function TestResultScreen() {
             <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
           </TouchableOpacity>
         ) : (
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={handleRetry}
-            style={[styles.btn, styles.primaryBtn, { backgroundColor: Theme.colors.primary }]}
-          >
-            <Ionicons name="refresh" size={18} color="#FFFFFF" />
-            <Text style={styles.primaryBtnText}>Retry Final Test</Text>
-          </TouchableOpacity>
+          <>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={handleRetry}
+              style={[styles.btn, styles.primaryBtn, { backgroundColor: primaryColor, borderBottomColor: darkColor }]}
+            >
+              <Ionicons name="refresh" size={18} color="#FFFFFF" />
+              <Text style={styles.primaryBtnText}>Retry Final Test</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={handlePractice}
+              style={[styles.btn, styles.practiceBtn]}
+            >
+              <Ionicons name="flash-outline" size={18} color="#2563EB" />
+              <Text style={styles.practiceBtnText}>Practice Section Questions</Text>
+            </TouchableOpacity>
+          </>
         )}
 
         <TouchableOpacity
-          activeOpacity={0.7}
+          activeOpacity={0.85}
           onPress={handleHome}
           style={[styles.btn, styles.secondaryBtn]}
         >
-          <Text style={styles.secondaryBtnText}>Back to Home Roadmap</Text>
+          <Text style={styles.secondaryBtnText}>Back to Roadmap</Text>
         </TouchableOpacity>
       </View>
 
@@ -212,15 +263,24 @@ export default function TestResultScreen() {
         presentationStyle="pageSheet"
         onRequestClose={() => setShowMistakesModal(false)}
       >
-        <View style={styles.modalContainer}>
+        <View style={[styles.modalContainer, { paddingTop: Math.max(insets.top, 16) }]}>
           <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Mistake Review Notebook</Text>
+            <View>
+              <Text style={styles.modalTitle}>Mistake Review Notebook</Text>
+              <Text style={styles.modalSub}>Study the questions you missed</Text>
+            </View>
             <TouchableOpacity onPress={() => setShowMistakesModal(false)}>
-              <Ionicons name="close-circle" size={26} color={Theme.colors.textMuted} />
+              <Ionicons name="close-circle" size={28} color="#64748B" />
             </TouchableOpacity>
           </View>
 
-          <ScrollView contentContainerStyle={styles.modalContent}>
+          <ScrollView
+            contentContainerStyle={[
+              styles.modalContent,
+              { paddingBottom: Math.max(insets.bottom + 20, 30) },
+            ]}
+            showsVerticalScrollIndicator={false}
+          >
             {mistakes.map((m, idx) => (
               <View key={idx} style={styles.mistakeItem}>
                 <Text style={styles.mistakeQ}>
@@ -238,7 +298,10 @@ export default function TestResultScreen() {
                 </View>
 
                 {m.explanation && (
-                  <Text style={styles.mistakeExp}>💡 {m.explanation}</Text>
+                  <View style={styles.explanationBox}>
+                    <Ionicons name="bulb-outline" size={15} color="#D97706" />
+                    <Text style={styles.mistakeExp}>{m.explanation}</Text>
+                  </View>
                 )}
               </View>
             ))}
@@ -252,7 +315,7 @@ export default function TestResultScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Theme.colors.background,
+    backgroundColor: '#F8FAFC',
   },
   content: {
     padding: 20,
@@ -260,11 +323,11 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
   heroCard: {
-    borderRadius: Theme.radius.xl,
+    borderRadius: 24,
     padding: 24,
     alignItems: 'center',
     marginBottom: 20,
-    borderWidth: 1,
+    borderWidth: 1.5,
   },
   heroPassed: {
     backgroundColor: '#ECFDF5',
@@ -275,67 +338,95 @@ const styles = StyleSheet.create({
     borderColor: '#FECACA',
   },
   iconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: '#FFFFFF',
+    width: 76,
+    height: 76,
+    borderRadius: 38,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 14,
+    borderBottomWidth: 3,
+  },
+  iconCirclePassed: {
+    backgroundColor: '#D1FAE5',
+    borderBottomColor: '#A7F3D0',
+  },
+  iconCircleFailed: {
+    backgroundColor: '#FEE2E2',
+    borderBottomColor: '#FCA5A5',
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: Theme.colors.textSecondary,
+    fontFamily: 'PlusJakartaSans-Bold',
+    fontSize: 15,
+    color: '#64748B',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   scoreText: {
-    fontSize: 36,
-    fontWeight: '900',
-    color: Theme.colors.textPrimary,
+    fontFamily: 'PlusJakartaSans-ExtraBold',
+    fontSize: 38,
+    color: '#0F172A',
     marginTop: 4,
   },
   statusText: {
-    fontSize: 18,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans-Bold',
+    fontSize: 17,
     marginTop: 4,
+  },
+  outOfLivesTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#FEE2E2',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+    marginTop: 6,
+  },
+  outOfLivesTagText: {
+    fontFamily: 'PlusJakartaSans-ExtraBold',
+    fontSize: 12,
+    color: '#DC2626',
+    letterSpacing: 0.3,
   },
   unlockBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#D1FAE5',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: Theme.radius.md,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 14,
     marginTop: 12,
     gap: 6,
   },
   unlockText: {
+    fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 13,
-    fontWeight: '700',
     color: '#065F46',
   },
   xpPill: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FEF3C7',
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 6,
-    borderRadius: Theme.radius.full,
+    borderRadius: 20,
     marginTop: 12,
     gap: 6,
   },
   xpPillText: {
+    fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 13,
-    fontWeight: '700',
     color: '#B45309',
   },
   breakdownCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: Theme.radius.xl,
+    borderRadius: 20,
     padding: 18,
     borderWidth: 1,
-    borderColor: Theme.colors.cardBorder,
-    marginBottom: 24,
+    borderColor: '#E2E8F0',
+    marginBottom: 20,
   },
   statRow: {
     flexDirection: 'row',
@@ -346,17 +437,17 @@ const styles = StyleSheet.create({
   statLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
   },
   statLabel: {
+    fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 14,
-    fontWeight: '600',
-    color: Theme.colors.textPrimary,
+    color: '#334155',
   },
   statValue: {
+    fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 16,
-    fontWeight: '800',
-    color: Theme.colors.textPrimary,
+    color: '#0F172A',
   },
   divider: {
     height: 1,
@@ -370,35 +461,52 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 16,
-    borderRadius: Theme.radius.lg,
+    paddingVertical: 15,
+    borderRadius: 18,
     gap: 8,
+    borderBottomWidth: 4,
   },
   primaryBtn: {
     backgroundColor: '#10B981',
+    borderBottomColor: '#059669',
   },
   primaryBtnText: {
+    fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 16,
-    fontWeight: '700',
     color: '#FFFFFF',
+  },
+  practiceBtn: {
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+    borderBottomWidth: 4,
+    borderBottomColor: '#93C5FD',
+  },
+  practiceBtnText: {
+    fontFamily: 'PlusJakartaSans-Bold',
+    fontSize: 15,
+    color: '#1D4ED8',
   },
   reviewMistakesBtn: {
     backgroundColor: '#FEF3C7',
     borderWidth: 1,
     borderColor: '#FDE68A',
+    borderBottomColor: '#F59E0B',
   },
   reviewMistakesBtnText: {
+    fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 15,
-    fontWeight: '700',
     color: '#D97706',
   },
   secondaryBtn: {
     backgroundColor: '#F1F5F9',
+    borderBottomWidth: 3,
+    borderBottomColor: '#CBD5E1',
   },
   secondaryBtnText: {
+    fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 15,
-    fontWeight: '600',
-    color: Theme.colors.textSecondary,
+    color: '#64748B',
   },
   modalContainer: {
     flex: 1,
@@ -408,14 +516,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 20,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
     borderBottomWidth: 1,
-    borderBottomColor: Theme.colors.cardBorder,
+    borderBottomColor: '#F1F5F9',
   },
   modalTitle: {
+    fontFamily: 'PlusJakartaSans-ExtraBold',
     fontSize: 18,
-    fontWeight: '800',
-    color: Theme.colors.textPrimary,
+    color: '#0F172A',
+  },
+  modalSub: {
+    fontFamily: 'PlusJakartaSans-Medium',
+    fontSize: 12,
+    color: '#64748B',
+    marginTop: 2,
   },
   modalContent: {
     padding: 20,
@@ -423,46 +538,61 @@ const styles = StyleSheet.create({
   },
   mistakeItem: {
     backgroundColor: '#F8FAFC',
-    borderRadius: Theme.radius.lg,
+    borderRadius: 16,
     padding: 16,
     marginBottom: 16,
     borderLeftWidth: 4,
     borderLeftColor: '#EF4444',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
   mistakeQ: {
+    fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 15,
-    fontWeight: '700',
-    color: Theme.colors.textPrimary,
+    color: '#0F172A',
     marginBottom: 8,
   },
   mistakeAnswerRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     marginTop: 4,
   },
   wrongLabel: {
+    fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 13,
     color: '#991B1B',
-    fontWeight: '600',
   },
   wrongAns: {
+    fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 13,
     color: '#991B1B',
     textDecorationLine: 'line-through',
   },
   correctLabel: {
+    fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 13,
     color: '#065F46',
-    fontWeight: '600',
   },
   correctAns: {
+    fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 13,
     color: '#065F46',
-    fontWeight: '700',
+  },
+  explanationBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+    backgroundColor: '#FFFBEB',
+    padding: 10,
+    borderRadius: 10,
+    marginTop: 10,
+    borderWidth: 1,
+    borderColor: '#FEF3C7',
   },
   mistakeExp: {
+    flex: 1,
+    fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 12,
-    color: Theme.colors.textSecondary,
-    marginTop: 8,
-    fontStyle: 'italic',
+    color: '#92400E',
   },
 });

@@ -22,9 +22,15 @@ import {
 } from '@/services/database';
 import { syncPendingQueue } from '@/services/supabase';
 import { Theme } from '@/constants/Theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function AdminScreen() {
+  const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState<'sections' | 'vocab' | 'quiz' | 'sync'>('sections');
+  const safeTabContentStyle = [
+    styles.tabContent,
+    { paddingBottom: Math.max(insets.bottom + 24, 40) },
+  ];
   const [sections, setSections] = useState<Section[]>([]);
   const [selectedSectionId, setSelectedSectionId] = useState<string>('sec-1');
   const [words, setWords] = useState<Word[]>([]);
@@ -154,7 +160,7 @@ export default function AdminScreen() {
 
       {/* Tab 1: Section Management */}
       {activeTab === 'sections' && (
-        <ScrollView contentContainerStyle={styles.tabContent}>
+        <ScrollView contentContainerStyle={safeTabContentStyle}>
           <Text style={styles.tabTitle}>Curriculum Sections ({sections.length})</Text>
           {sections.map((s) => (
             <View key={s.id} style={[styles.adminCard, Theme.shadows.sm]}>
@@ -180,7 +186,7 @@ export default function AdminScreen() {
 
       {/* Tab 2: Vocabulary Management */}
       {activeTab === 'vocab' && (
-        <ScrollView contentContainerStyle={styles.tabContent}>
+        <ScrollView contentContainerStyle={safeTabContentStyle}>
           <Text style={styles.tabTitle}>Select Section to Inspect Words:</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.sectionPicker}>
             {sections.map((s) => (
@@ -247,7 +253,7 @@ export default function AdminScreen() {
 
       {/* Tab 3: Quiz Management */}
       {activeTab === 'quiz' && (
-        <ScrollView contentContainerStyle={styles.tabContent}>
+        <ScrollView contentContainerStyle={safeTabContentStyle}>
           <Text style={styles.tabTitle}>Select Section:</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.sectionPicker}>
             {sections.map((s) => (
@@ -287,7 +293,7 @@ export default function AdminScreen() {
 
       {/* Tab 4: Sync Inspector */}
       {activeTab === 'sync' && (
-        <ScrollView contentContainerStyle={styles.tabContent}>
+        <ScrollView contentContainerStyle={safeTabContentStyle}>
           <View style={[styles.syncStatusCard, Theme.shadows.sm]}>
             <Text style={styles.syncStatusTitle}>Offline-First Sync Queue</Text>
             <Text style={styles.syncStatusCount}>

@@ -14,8 +14,20 @@ import { UserProfile, Section } from '@/types';
 import { getUserProfile, getSections, getSyncQueue, resetAllData } from '@/services/database';
 import { syncPendingQueue } from '@/services/supabase';
 import { Theme } from '@/constants/Theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+const WEEK_DAYS = [
+  { key: 'mon', label: 'Mon', dayIndex: 1 },
+  { key: 'tue', label: 'Tue', dayIndex: 2 },
+  { key: 'wed', label: 'Wed', dayIndex: 3 },
+  { key: 'thu', label: 'Thu', dayIndex: 4 },
+  { key: 'fri', label: 'Fri', dayIndex: 5 },
+  { key: 'sat', label: 'Sat', dayIndex: 6 },
+  { key: 'sun', label: 'Sun', dayIndex: 0 },
+];
 
 export default function ProfileScreen() {
+  const insets = useSafeAreaInsets();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [sections, setSections] = useState<Section[]>([]);
   const [pendingSyncs, setPendingSyncs] = useState<number>(0);
@@ -77,10 +89,21 @@ export default function ProfileScreen() {
   const completedCount = sections.filter((s) => s.status === 'completed').length;
   const unlockedCount = sections.filter((s) => s.status !== 'locked').length;
 
+  const currentStreak = profile?.streak || 1;
+  const todayDayIndex = new Date().getDay();
+  const streakInWeek = Math.min(Math.max(currentStreak % 7 === 0 && currentStreak > 0 ? 7 : currentStreak % 7, 1), 7);
+  const streakPercent = Math.round((streakInWeek / 7) * 100);
+
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[
+        styles.content,
+        {
+          paddingTop: Math.max(insets.top + 8, 16),
+          paddingBottom: Math.max(insets.bottom + 85, 120),
+        },
+      ]}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
     >
       {/* Profile Header */}
@@ -95,6 +118,81 @@ export default function ProfileScreen() {
         <View style={styles.levelTag}>
           <Ionicons name="ribbon" size={14} color="#FFFFFF" />
           <Text style={styles.levelTagText}>Level {profile?.level || 1} • Advanced Beginner</Text>
+        </View>
+      </View>
+
+      {/* 7-Day Streak Progress Banner */}
+      <View style={[styles.streakCard, Theme.shadows.sm]}>
+        <View style={styles.streakCardHeader}>
+          <View style={styles.flameCircle}>
+            <Text style={styles.flameIcon}>🔥</Text>
+          </View>
+          <View style={styles.streakInfo}>
+            <View style={styles.streakCountRow}>
+              <Text style={styles.streakCountNumber}>{currentStreak} Day Streak!</Text>
+              <View style={styles.streakGoalBadge}>
+                <Text style={styles.streakGoalBadgeText}>{streakInWeek}/7 Days</Text>
+              </View>
+            </View>
+            <Text style={styles.streakMotivation}>
+              Practice daily to build permanent vocabulary retention!
+            </Text>
+          </View>
+        </View>
+
+        {/* 7-Day Weekly Tracker */}
+        <View style={styles.weekDaysContainer}>
+          {WEEK_DAYS.map((day, idx) => {
+            const isToday = day.dayIndex === todayDayIndex;
+            const isPastCompleted = idx < streakInWeek;
+            const isActive = isPastCompleted || isToday;
+
+            return (
+              <View key={day.key} style={styles.dayCol}>
+                <View
+                  style={[
+                    styles.dayCircle,
+                    isActive && styles.dayCircleActive,
+                    isToday && styles.dayCircleToday,
+                  ]}
+                >
+                  {isActive ? (
+                    <Ionicons
+                      name="flame"
+                      size={15}
+                      color={isToday ? '#EA580C' : '#F97316'}
+                    />
+                  ) : (
+                    <View style={styles.dayDotInactive} />
+                  )}
+                </View>
+                <Text
+                  style={[
+                    styles.dayLabel,
+                    isActive && styles.dayLabelActive,
+                    isToday && styles.dayLabelToday,
+                  ]}
+                >
+                  {day.label}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+
+        {/* Streak Progress Track */}
+        <View style={styles.streakTrackWrapper}>
+          <View style={styles.streakTrack}>
+            <View style={[styles.streakFill, { width: `${streakPercent}%` }]} />
+          </View>
+          <View style={styles.streakFooterRow}>
+            <Text style={styles.streakFooterText}>
+              {7 - streakInWeek > 0
+                ? `${7 - streakInWeek} day${7 - streakInWeek > 1 ? 's' : ''} to 7-day milestone`
+                : '7-day goal achieved! 🎉'}
+            </Text>
+            <Text style={styles.streakRewardText}>+50 XP Bonus</Text>
+          </View>
         </View>
       </View>
 
@@ -404,5 +502,151 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Theme.colors.textSecondary,
     marginTop: 2,
+  },
+  streakCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: Theme.radius.xl,
+    padding: 18,
+    borderWidth: 1.5,
+    borderColor: '#FED7AA',
+    marginBottom: 16,
+  },
+  streakCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 14,
+  },
+  flameCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#FFF7ED',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#FFEDD5',
+  },
+  flameIcon: {
+    fontSize: 22,
+  },
+  streakInfo: {
+    flex: 1,
+  },
+  streakCountRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  streakCountNumber: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.2,
+  },
+  streakGoalBadge: {
+    backgroundColor: '#FFF7ED',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#FED7AA',
+  },
+  streakGoalBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#EA580C',
+  },
+  streakMotivation: {
+    fontSize: 12,
+    color: '#64748B',
+    fontWeight: '500',
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  weekDaysContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 16,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    marginBottom: 12,
+  },
+  dayCol: {
+    alignItems: 'center',
+    gap: 4,
+  },
+  dayCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  dayCircleActive: {
+    backgroundColor: '#FFF7ED',
+    borderColor: '#FDBA74',
+  },
+  dayCircleToday: {
+    borderWidth: 2,
+    borderColor: '#EA580C',
+    shadowColor: '#EA580C',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  dayDotInactive: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#CBD5E1',
+  },
+  dayLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#94A3B8',
+  },
+  dayLabelActive: {
+    color: '#EA580C',
+    fontWeight: '700',
+  },
+  dayLabelToday: {
+    color: '#EA580C',
+    fontWeight: '800',
+  },
+  streakTrackWrapper: {
+    gap: 6,
+  },
+  streakTrack: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#F1F5F9',
+    overflow: 'hidden',
+  },
+  streakFill: {
+    height: '100%',
+    borderRadius: 3,
+    backgroundColor: '#F97316',
+  },
+  streakFooterRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  streakFooterText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  streakRewardText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#D97706',
   },
 });

@@ -1,28 +1,93 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   StyleSheet,
   View,
   Text,
-  ScrollView,
-  TouchableOpacity,
+  FlatList,
   RefreshControl,
-  TextInput,
+  Animated,
+  Platform,
+  NativeSyntheticEvent,
+  NativeScrollEvent,
 } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Section, UserProfile } from '@/types';
 import { getSections, getUserProfile } from '@/services/database';
 import { SectionCard } from '@/components/SectionCard';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+let cachedHomeSections: Section[] = [];
+let cachedHomeProfile: UserProfile | null = null;
+
+// Persist header state across remounts to prevent layout jump
+let persistedHeaderHidden = false;
 
 export default function HomeScreen() {
-  const [sections, setSections] = useState<Section[]>([]);
-  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const insets = useSafeAreaInsets();
+  const [sections, setSections] = useState<Section[]>(cachedHomeSections);
+  const [profile, setProfile] = useState<UserProfile | null>(cachedHomeProfile);
   const [refreshing, setRefreshing] = useState(false);
-  const [search, setSearch] = useState('');
 
-  const loadData = async () => {
+  // Full header height including paddingTop + content + paddingBottom + safety buffer
+  const headerHeight = Math.max(insets.top, 14) + 54 + 16;
+  const headerAnim = useRef(new Animated.Value(persistedHeaderHidden ? -headerHeight : 0)).current;
+  const lastScrollY = useRef(0);
+  const isHeaderHidden = useRef(persistedHeaderHidden);
+
+  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const currentY = event.nativeEvent.contentOffset.y;
+    const diff = currentY - lastScrollY.current;
+
+    // At the very top (or pull to refresh), ensure header is fully visible
+    if (currentY <= 10) {
+      if (isHeaderHidden.current) {
+        isHeaderHidden.current = false;
+        persistedHeaderHidden = false;
+        Animated.spring(headerAnim, {
+          toValue: 0,
+          tension: 85,
+          friction: 12,
+          useNativeDriver: Platform.OS !== 'web',
+        }).start();
+      }
+    } else if (diff > 4 && currentY > 20) {
+      // User is scrolling down: hide header totally
+      if (!isHeaderHidden.current) {
+        isHeaderHidden.current = true;
+        persistedHeaderHidden = true;
+        Animated.spring(headerAnim, {
+          toValue: -headerHeight,
+          tension: 85,
+          friction: 12,
+          useNativeDriver: Platform.OS !== 'web',
+        }).start();
+      }
+    } else if (diff < -4) {
+      // User scrolled up even a little bit: reveal header immediately
+      if (isHeaderHidden.current) {
+        isHeaderHidden.current = false;
+        persistedHeaderHidden = false;
+        Animated.spring(headerAnim, {
+          toValue: 0,
+          tension: 90,
+          friction: 12,
+          useNativeDriver: Platform.OS !== 'web',
+        }).start();
+      }
+    }
+
+    lastScrollY.current = currentY;
+  };
+
+  const loadData = async (force = false) => {
     try {
-      const [secs, prof] = await Promise.all([getSections(), getUserProfile()]);
+      const [secs, prof] = await Promise.all([
+        getSections('guest_user', force),
+        getUserProfile('guest_user', force),
+      ]);
+      cachedHomeSections = secs;
+      cachedHomeProfile = prof;
       setSections(secs);
       setProfile(prof);
     } catch (err) {
@@ -36,85 +101,98 @@ export default function HomeScreen() {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await loadData();
+    await loadData(true);
     setRefreshing(false);
   };
 
-  const handleSectionPress = (section: Section) => {
-    router.push(`/section/${section.id}` as any);
-  };
+  const handleSectionPress = useCallback((section: Section) => {
+    router.push({
+      pathname: `/section/${section.id}`,
+      params: {
+        title: section.title,
+        title_ar: section.title_ar || '',
+        description: section.description || '',
+        color: section.color || '',
+        order_index: (section.order_index || 1).toString(),
+        total_words: (section.total_words || 0).toString(),
+        words_completed: (section.words_completed || 0).toString(),
+        status: section.status || 'available',
+      },
+    } as any);
+  }, []);
 
-  const filteredSections = sections.filter((s) => {
-    const q = search.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      s.title.toLowerCase().includes(q) ||
-      s.title_ar.includes(q)
-    );
-  });
+  const renderSectionCard = useCallback(({ item, index }: { item: Section; index: number }) => (
+    <SectionCard
+      section={item}
+      index={index}
+      onPress={handleSectionPress}
+    />
+  ), [handleSectionPress]);
+
+  const currentStreak = profile?.streak || 1;
 
   return (
     <View style={styles.container}>
-      {/* Top Header matching reference image: Back arrow < | My Collection | Menu dots : */}
-      <View style={styles.topHeader}>
-        <TouchableOpacity style={styles.headerIconButton}>
-          <Ionicons name="chevron-back" size={22} color="#1E293B" />
-        </TouchableOpacity>
-
-        <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>My Collection</Text>
-          <Text style={styles.headerSubtitle}>
-            {sections.length} Topics • {profile?.streak || 1}d Streak
+      {/* Retractable Collapsible Top Header */}
+      <Animated.View
+        style={[
+          styles.topHeader,
+          {
+            paddingTop: Math.max(insets.top, 14),
+            transform: [{ translateY: headerAnim }],
+          },
+        ]}
+      >
+        <View style={styles.headerLeft}>
+          <Text style={styles.appTitle}>English Journey</Text>
+          <Text style={styles.appSubtitle}>
+            {sections.length} Topics • Level {profile?.level || 1}
           </Text>
         </View>
 
-        <TouchableOpacity style={styles.headerIconButton}>
-          <Ionicons name="ellipsis-vertical" size={20} color="#1E293B" />
-        </TouchableOpacity>
-      </View>
-
-      {/* Simple Search Input */}
-      <View style={styles.searchContainer}>
-        <View style={styles.searchBar}>
-          <Ionicons name="search-outline" size={18} color="#94A3B8" />
-          <TextInput
-            placeholder="Search sections (e.g. Adjectives, Food, Travel)..."
-            placeholderTextColor="#94A3B8"
-            value={search}
-            onChangeText={setSearch}
-            style={styles.searchInput}
-          />
-          {search.length > 0 && (
-            <TouchableOpacity onPress={() => setSearch('')}>
-              <Ionicons name="close-circle" size={18} color="#94A3B8" />
-            </TouchableOpacity>
-          )}
-        </View>
-      </View>
-
-      {/* Cards List */}
-      <ScrollView
-        style={styles.scrollList}
-        contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        showsVerticalScrollIndicator={false}
-      >
-        {filteredSections.map((section, idx) => (
-          <SectionCard
-            key={section.id}
-            section={section}
-            index={idx}
-            onPress={handleSectionPress}
-          />
-        ))}
-
-        {filteredSections.length === 0 && (
-          <View style={styles.emptyContainer}>
-            <Ionicons name="search-outline" size={40} color="#94A3B8" />
-            <Text style={styles.emptyText}>No sections match "{search}"</Text>
+        <View style={styles.headerStatsRow}>
+          {/* Streak Capsule */}
+          <View style={styles.streakBadge}>
+            <Text style={styles.streakBadgeEmoji}>🔥</Text>
+            <Text style={styles.streakBadgeText}>{currentStreak}d</Text>
           </View>
-        )}
-      </ScrollView>
+
+          {/* XP Capsule */}
+          <View style={styles.xpBadge}>
+            <Ionicons name="flash" size={13} color="#D97706" />
+            <Text style={styles.xpBadgeText}>{profile?.xp || 0}</Text>
+          </View>
+        </View>
+      </Animated.View>
+
+      {/* High-Performance Windowed FlatList */}
+      <FlatList
+        data={sections}
+        renderItem={renderSectionCard}
+        keyExtractor={(item) => item.id}
+        style={styles.scrollList}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingTop: headerHeight + 8,
+            paddingBottom: Math.max(insets.bottom + 85, 120),
+          },
+        ]}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            progressViewOffset={headerHeight}
+          />
+        }
+        showsVerticalScrollIndicator={false}
+        initialNumToRender={5}
+        maxToRenderPerBatch={5}
+        windowSize={5}
+        removeClippedSubviews={Platform.OS === 'android'}
+      />
     </View>
   );
 }
@@ -125,62 +203,76 @@ const styles = StyleSheet.create({
     backgroundColor: '#FAF5EE',
   },
   topHeader: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 100,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 18,
-    paddingTop: 16,
-    paddingBottom: 10,
-    backgroundColor: '#FAF5EE',
-  },
-  headerIconButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(0, 0, 0, 0.04)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerCenter: {
-    alignItems: 'center',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#0F172A',
-    letterSpacing: -0.2,
-  },
-  headerSubtitle: {
-    fontSize: 11,
-    color: '#64748B',
-    fontWeight: '600',
-    marginTop: 1,
-  },
-  searchContainer: {
-    paddingHorizontal: 18,
     paddingBottom: 12,
     backgroundColor: '#FAF5EE',
   },
-  searchBar: {
+  headerLeft: {
+    flex: 1,
+  },
+  appTitle: {
+    fontFamily: 'PlusJakartaSans-Bold',
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.4,
+  },
+  appSubtitle: {
+    fontFamily: 'PlusJakartaSans-Medium',
+    fontSize: 12,
+    color: '#64748B',
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  headerStatsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
     gap: 8,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
-    borderWidth: 1,
-    borderColor: 'rgba(0, 0, 0, 0.04)',
   },
-  searchInput: {
-    flex: 1,
+  streakBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFF7ED',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#FED7AA',
+    gap: 4,
+  },
+  streakBadgeEmoji: {
     fontSize: 13,
-    color: '#0F172A',
+  },
+  streakBadgeText: {
+    fontFamily: 'PlusJakartaSans-Bold',
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#EA580C',
+  },
+  xpBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    gap: 4,
+  },
+  xpBadgeText: {
+    fontFamily: 'PlusJakartaSans-Bold',
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#B45309',
   },
   scrollList: {
     flex: 1,
@@ -189,15 +281,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
     paddingTop: 8,
     paddingBottom: 130,
-  },
-  emptyContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 60,
-    gap: 10,
-  },
-  emptyText: {
-    fontSize: 14,
-    color: '#64748B',
   },
 });

@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
   StyleSheet,
   View,
@@ -8,14 +8,26 @@ import {
   Alert,
   ActivityIndicator,
   Image,
+  Animated,
+  BackHandler,
 } from 'react-native';
-import { useLocalSearchParams, router, useFocusEffect } from 'expo-router';
+import { useLocalSearchParams, router, useFocusEffect, Stack } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Section, Word } from '@/types';
-import { getSectionById, getWordsBySectionId } from '@/services/database';
+import {
+  getSectionById,
+  getWordsBySectionId,
+  hasSeenSectionIntro,
+  markSectionIntroSeen,
+} from '@/services/database';
 import { ProgressBar } from '@/components/ProgressBar';
+import { SectionIntroCard } from '@/components/SectionIntroCard';
+import { DuolingoRoadmap } from '@/components/DuolingoRoadmap';
 import { Theme } from '@/constants/Theme';
-import { getSectionTheme } from '@/constants/sectionThemes';
+import { getSectionTheme, getSectionGradient } from '@/constants/sectionThemes';
+import { chunkWordsIntoLessons } from '@/services/lessonChunker';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 interface LessonNode {
   id: string;
@@ -30,10 +42,103 @@ interface LessonNode {
 }
 
 export default function SectionDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const [section, setSection] = useState<Section | null>(null);
+  const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{
+    id: string;
+    title?: string;
+    title_ar?: string;
+    description?: string;
+    color?: string;
+    order_index?: string;
+    total_words?: string;
+    words_completed?: string;
+    status?: string;
+  }>();
+
+  const id = params.id;
+  const [section, setSection] = useState<Section | null>(() => {
+    if (params.id && params.title) {
+      return {
+        id: params.id,
+        title: params.title,
+        title_ar: params.title_ar || '',
+        description: params.description || '',
+        description_ar: '',
+        prerequisite_section_id: null,
+        difficulty: 'beginner' as const,
+        icon: 'book',
+        color: params.color || '#229E67',
+        order_index: params.order_index ? parseInt(params.order_index, 10) : 1,
+        total_words: params.total_words ? parseInt(params.total_words, 10) : 0,
+        words_completed: params.words_completed ? parseInt(params.words_completed, 10) : 0,
+        status: (params.status as any) || 'available',
+        passing_score: 80,
+      };
+    }
+    return null;
+  });
   const [words, setWords] = useState<Word[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!section);
+  const hasPriorProgress =
+    (params.words_completed ? parseInt(params.words_completed, 10) > 0 : false) ||
+    Boolean(params.status && params.status !== 'available' && params.status !== 'locked');
+
+  const [showIntro, setShowIntro] = useState<boolean>(() => {
+    if (!id) return false;
+    if (hasSeenSectionIntro(id) || hasPriorProgress) {
+      return false;
+    }
+    return true;
+  });
+  const [openedFromRoadmap, setOpenedFromRoadmap] = useState(false);
+  const lastSectionIdRef = useRef(id);
+
+  const roadmapScaleAnim = useRef(new Animated.Value(1)).current;
+  const roadmapOpacityAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    if (!id) return;
+    if (lastSectionIdRef.current !== id) {
+      lastSectionIdRef.current = id;
+      const shouldShow = !hasSeenSectionIntro(id);
+      setOpenedFromRoadmap(false);
+      setShowIntro(shouldShow);
+      markSectionIntroSeen(id);
+    } else {
+      markSectionIntroSeen(id);
+    }
+  }, [id]);
+
+  const handleStartSection = () => {
+    if (id) {
+      markSectionIntroSeen(id);
+    }
+    setOpenedFromRoadmap(false);
+    setShowIntro(false);
+  };
+
+  const handleExitToMain = () => {
+    if (openedFromRoadmap) {
+      setOpenedFromRoadmap(false);
+      setShowIntro(false);
+      return;
+    }
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(tabs)');
+    }
+  };
+
+  useEffect(() => {
+    if (!showIntro) return;
+    const backAction = () => {
+      handleExitToMain();
+      return true;
+    };
+    const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
+    return () => backHandler.remove();
+  }, [showIntro, openedFromRoadmap]);
 
   const loadData = async () => {
     if (!id) return;
@@ -41,8 +146,13 @@ export default function SectionDetailScreen() {
       getSectionById(id),
       getWordsBySectionId(id),
     ]);
-    setSection(sec);
-    setWords(wList);
+    if (sec) {
+      setSection(sec);
+      if ((sec.words_completed || 0) > 0 || sec.practice_completed || sec.test_passed) {
+        markSectionIntroSeen(id);
+      }
+    }
+    if (wList) setWords(wList);
     setLoading(false);
   };
 
@@ -52,7 +162,7 @@ export default function SectionDetailScreen() {
     }, [id])
   );
 
-  if (loading || !section) {
+  if (!section) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={Theme.colors.primary} />
@@ -62,58 +172,33 @@ export default function SectionDetailScreen() {
 
   // Construct Roadmap Lessons
   const lessons: LessonNode[] = [];
-  const WORDS_PER_LESSON = 20;
 
   if (words.length > 0) {
-    const generalWords = words.filter((w) => w.part_of_speech !== 'Verb');
-    const verbWords = words.filter((w) => w.part_of_speech === 'Verb');
+    // 10 words per lesson rule (with >= 5 remainder becoming its own lesson, < 5 added to previous lesson)
+    const chunks = chunkWordsIntoLessons(words.length);
 
-    if (generalWords.length > 0) {
-      const totalVocabLessons = Math.ceil(generalWords.length / WORDS_PER_LESSON);
+    chunks.forEach((chunk, i) => {
+      const s = chunk.startIdx;
+      const e = chunk.endIdx;
+      const count = chunk.wordCount;
 
-      for (let i = 0; i < totalVocabLessons; i++) {
-        const s = i * WORDS_PER_LESSON;
-        const e = Math.min((i + 1) * WORDS_PER_LESSON, generalWords.length);
-        const count = e - s;
-
-        // Completed if section words_completed >= e
-        const isCompleted = (section.words_completed || 0) >= e;
-        // Available if previous lesson completed or i === 0
-        const isAvailable = i === 0 || (section.words_completed || 0) >= s;
-
-        lessons.push({
-          id: `lesson_vocab_${i + 1}`,
-          number: i + 1,
-          title: `Lesson ${i + 1}: Core Vocabulary (${s + 1} - ${e})`,
-          type: 'vocab',
-          icon: 'book',
-          startIdx: s,
-          endIdx: e,
-          wordCount: count,
-          status: isCompleted ? 'completed' : isAvailable ? 'available' : 'locked',
-        });
-      }
-    }
-
-    // If section contains Action Verbs for this situation, build a dedicated Action Verbs lesson!
-    if (verbWords.length > 0) {
-      const s = generalWords.length;
-      const e = words.length;
+      // Completed if section words_completed >= e
       const isCompleted = (section.words_completed || 0) >= e;
-      const isAvailable = generalWords.length === 0 || (section.words_completed || 0) >= s;
+      // Available if previous lesson completed or i === 0
+      const isAvailable = i === 0 || (section.words_completed || 0) >= s;
 
       lessons.push({
-        id: 'lesson_action_verbs',
-        number: lessons.length + 1,
-        title: `Lesson ${lessons.length + 1}: Action Verbs (${verbWords.length} Verbs)`,
+        id: `lesson_vocab_${i + 1}`,
+        number: i + 1,
+        title: `Lesson ${i + 1}: Vocabulary (${s + 1} - ${e})`,
         type: 'vocab',
-        icon: 'flash',
+        icon: 'book',
         startIdx: s,
         endIdx: e,
-        wordCount: verbWords.length,
+        wordCount: count,
         status: isCompleted ? 'completed' : isAvailable ? 'available' : 'locked',
       });
-    }
+    });
 
     // Practice Lesson
     const isPracticeCompleted = Boolean(section.practice_completed);
@@ -173,56 +258,134 @@ export default function SectionDetailScreen() {
   const completedLessons = lessons.filter((l) => l.status === 'completed').length;
   const roadmapProgress = lessons.length > 0 ? completedLessons / lessons.length : 0;
 
-  const theme = section ? getSectionTheme(section.title, section.order_index) : null;
-  const sectionBg = section?.color || theme?.color || Theme.colors.primary;
+  const cardIndex = Math.max((section?.order_index || 1) - 1, 0);
+  const theme = section ? getSectionTheme(section.title, cardIndex) : null;
+  const gradient: [string, string, string] = section
+    ? getSectionGradient(section.color || section.title, cardIndex)
+    : ['#229E67', '#2BB377', '#1C8E5B'];
+  const bottomColor = gradient[2] || gradient[0];
+  const sectionBg = gradient[0] || section?.color || theme?.color || Theme.colors.primary;
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {/* Hero Header Card */}
-      <View style={[styles.heroCard, { backgroundColor: sectionBg }, Theme.shadows.md]}>
-        <View style={styles.heroTop}>
-          <View style={styles.heroIconWrapper}>
-            {theme?.icon3dUrl ? (
-              <Image
-                source={{ uri: theme.icon3dUrl }}
-                style={{ width: 44, height: 44 }}
-                resizeMode="contain"
+    <View style={{ flex: 1, backgroundColor: showIntro ? bottomColor : '#F8FAFC' }}>
+      <Stack.Screen
+        options={{
+          headerShown: false,
+          contentStyle: { backgroundColor: showIntro ? bottomColor : '#F8FAFC' },
+        }}
+      />
+      {showIntro && section ? (
+        <SectionIntroCard
+          section={section}
+          gradient={gradient}
+          wordCount={words.length || section.total_words || 0}
+          lessonCount={lessons.length || Math.max(Math.ceil((section.total_words || 20) / 20) + 2, 3)}
+          onStartSection={handleStartSection}
+          onClose={handleExitToMain}
+        />
+      ) : (
+        <Animated.View
+          style={{
+            flex: 1,
+            opacity: roadmapOpacityAnim,
+            transform: [{ scale: roadmapScaleAnim }],
+          }}
+        >
+          <ScrollView
+            style={styles.container}
+            contentContainerStyle={[
+          styles.content,
+          {
+            paddingTop: Math.max(insets.top + 10, 20),
+            paddingBottom: Math.max(insets.bottom + 24, 40),
+          },
+        ]}
+      >
+        {/* Hero Header Card with Authentic Section Card Gradient */}
+        <View style={[styles.heroCardContainer, Theme.shadows.md]}>
+          <LinearGradient
+            colors={gradient}
+            locations={[0, 0.5, 1]}
+            start={{ x: 0.1, y: 0.1 }}
+            end={{ x: 0.9, y: 0.9 }}
+            style={styles.heroGradientBg}
+          >
+            {/* Top Specular Light Sheen Highlight */}
+            <LinearGradient
+              colors={['rgba(255, 255, 255, 0.22)', 'rgba(255, 255, 255, 0.03)', 'transparent']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 0, y: 1 }}
+              style={StyleSheet.absoluteFill}
+              pointerEvents="none"
+            />
+
+            <View style={styles.heroTop}>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => router.back()}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                style={styles.heroBackBtn}
+              >
+                <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => {
+                  setOpenedFromRoadmap(true);
+                  setShowIntro(true);
+                }}
+                style={styles.heroIconWrapper}
+              >
+                {theme?.iconSource || theme?.icon3dUrl ? (
+                  <Image
+                    source={theme.iconSource || { uri: theme.icon3dUrl }}
+                    style={{ width: 44, height: 44 }}
+                    resizeMode="contain"
+                  />
+                ) : (
+                  <Ionicons name="book" size={32} color="#FFFFFF" />
+                )}
+              </TouchableOpacity>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.heroTitle}>{section.title}</Text>
+                <Text style={styles.heroTitleAr}>{section.title_ar}</Text>
+                <Text style={styles.heroMeta}>
+                  Section {section.order_index} • {words.length} Vocabulary Words
+                </Text>
+              </View>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => {
+                  setOpenedFromRoadmap(true);
+                  setShowIntro(true);
+                }}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={{ padding: 6, borderRadius: 16, backgroundColor: 'rgba(255, 255, 255, 0.2)' }}
+              >
+                <Ionicons name="information-circle-outline" size={22} color="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
+
+            {/* Progress box */}
+            <View style={styles.masteryBox}>
+              <View style={styles.masteryTop}>
+                <Text style={styles.masteryLabel}>Roadmap Progress</Text>
+                <Text style={styles.masteryPercent}>
+                  {Math.round(roadmapProgress * 100)}%
+                </Text>
+              </View>
+              <ProgressBar
+                progress={roadmapProgress}
+                color="#FFFFFF"
+                backgroundColor="rgba(255,255,255,0.3)"
+                height={7}
               />
-            ) : (
-              <Ionicons name="book" size={32} color="#FFFFFF" />
-            )}
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.heroTitle}>{section.title}</Text>
-            <Text style={styles.heroTitleAr}>{section.title_ar}</Text>
-            <Text style={styles.heroMeta}>
-              Section {section.order_index} • {words.length} Vocabulary Words
-            </Text>
-          </View>
+            </View>
+          </LinearGradient>
         </View>
 
-        {/* Progress box */}
-        <View style={styles.masteryBox}>
-          <View style={styles.masteryTop}>
-            <Text style={styles.masteryLabel}>Roadmap Progress</Text>
-            <Text style={styles.masteryPercent}>
-              {Math.round(roadmapProgress * 100)}%
-            </Text>
-          </View>
-          <ProgressBar
-            progress={roadmapProgress}
-            color="#FFFFFF"
-            backgroundColor="rgba(255,255,255,0.3)"
-            height={7}
-          />
-        </View>
-      </View>
 
-      {/* Roadmap Section Header */}
-      <View style={styles.roadmapHeadingRow}>
-        <Ionicons name="git-commit-outline" size={22} color={Theme.colors.primary} />
-        <Text style={styles.roadmapHeadingText}>Section Lessons Roadmap</Text>
-      </View>
 
       {/* Roadmap Path */}
       {words.length === 0 ? (
@@ -246,98 +409,19 @@ export default function SectionDetailScreen() {
           </TouchableOpacity>
         </View>
       ) : (
-        <View style={styles.roadmapList}>
-          {lessons.map((lesson, idx) => {
-            const isCompleted = lesson.status === 'completed';
-            const isAvailable = lesson.status === 'available';
-            const isLocked = lesson.status === 'locked';
-
-            const nodeBg = isCompleted
-              ? '#10B981'
-              : isAvailable
-              ? section.color || Theme.colors.primary
-              : '#CBD5E1';
-
-            return (
-              <View key={lesson.id} style={styles.roadmapNodeContainer}>
-                {/* Connecting line */}
-                {idx > 0 && (
-                  <View
-                    style={[
-                      styles.connectingLine,
-                      {
-                        backgroundColor: isLocked ? '#E2E8F0' : '#10B981',
-                      },
-                    ]}
-                  />
-                )}
-
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  onPress={() => handleLessonPress(lesson)}
-                  style={[
-                    styles.lessonCard,
-                    isLocked && styles.lessonCardLocked,
-                    Theme.shadows.sm,
-                  ]}
-                >
-                  {/* Circular Node Icon */}
-                  <View style={[styles.nodeCircle, { backgroundColor: nodeBg }]}>
-                    <Ionicons
-                      name={
-                        isCompleted
-                          ? 'checkmark'
-                          : isLocked
-                          ? 'lock-closed'
-                          : (lesson.icon as any)
-                      }
-                      size={22}
-                      color="#FFFFFF"
-                    />
-                  </View>
-
-                  {/* Lesson Details */}
-                  <View style={styles.lessonDetails}>
-                    <View style={styles.lessonTitleRow}>
-                      <Text style={[styles.lessonTitle, isLocked && styles.lessonTitleLocked]}>
-                        {lesson.title}
-                      </Text>
-                      {isCompleted && (
-                        <View style={styles.statusPillCompleted}>
-                          <Text style={styles.statusPillCompletedText}>Done ✓</Text>
-                        </View>
-                      )}
-                      {isAvailable && (
-                        <View style={styles.statusPillActive}>
-                          <Text style={styles.statusPillActiveText}>Start ▶</Text>
-                        </View>
-                      )}
-                    </View>
-
-                    <Text style={styles.lessonSubtitle}>
-                      {lesson.id === 'lesson_action_verbs'
-                        ? `${lesson.wordCount} essential action verbs used in this situation`
-                        : lesson.type === 'vocab'
-                        ? `${lesson.wordCount} vocabulary items with audio & Arabic meanings`
-                        : lesson.type === 'practice'
-                        ? 'Reinforce words with interactive quizzes'
-                        : `Final scored evaluation (80% passing target)`}
-                    </Text>
-                  </View>
-
-                  <Ionicons
-                    name={isLocked ? 'lock-closed' : 'chevron-forward'}
-                    size={20}
-                    color={Theme.colors.textMuted}
-                  />
-                </TouchableOpacity>
-              </View>
-            );
-          })}
-        </View>
+        <DuolingoRoadmap
+          lessons={lessons}
+          themeColor={sectionBg}
+          gradient={gradient}
+          mascotSource={theme?.iconSource || (theme?.icon3dUrl ? { uri: theme.icon3dUrl } : undefined)}
+          onLessonPress={handleLessonPress}
+        />
       )}
-    </ScrollView>
-  );
+        </ScrollView>
+      </Animated.View>
+    )}
+  </View>
+);
 }
 
 const styles = StyleSheet.create({
@@ -354,16 +438,30 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 50,
   },
-  heroCard: {
+  heroCardContainer: {
     borderRadius: 28,
-    padding: 22,
     marginBottom: 20,
+    overflow: 'hidden',
+  },
+  heroGradientBg: {
+    padding: 22,
+    borderRadius: 28,
+    position: 'relative',
+    overflow: 'hidden',
   },
   heroTop: {
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 16,
-    gap: 14,
+    gap: 12,
+  },
+  heroBackBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   heroIconWrapper: {
     width: 60,
@@ -376,20 +474,24 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.35)',
   },
   heroTitle: {
+    fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 22,
-    fontWeight: '900',
+    fontWeight: '800',
     color: '#FFFFFF',
   },
   heroTitleAr: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: 'rgba(255, 255, 255, 0.85)',
+    fontFamily: 'Cairo-Bold',
+    fontSize: 16,
+    fontWeight: '700',
+    color: 'rgba(255, 255, 255, 0.95)',
     marginTop: 2,
+    writingDirection: 'rtl',
   },
   heroMeta: {
+    fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 12,
-    fontWeight: '600',
-    color: 'rgba(255, 255, 255, 0.75)',
+    fontWeight: '500',
+    color: 'rgba(255, 255, 255, 0.8)',
     marginTop: 4,
   },
   masteryBox: {
@@ -403,11 +505,13 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   masteryLabel: {
+    fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 12,
     fontWeight: '700',
     color: '#FFFFFF',
   },
   masteryPercent: {
+    fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 12,
     fontWeight: '800',
     color: '#FFFFFF',
@@ -419,6 +523,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   roadmapHeadingText: {
+    fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 18,
     fontWeight: '800',
     color: Theme.colors.textPrimary,
@@ -470,6 +575,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   lessonTitle: {
+    fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 15,
     fontWeight: '700',
     color: Theme.colors.textPrimary,
@@ -485,6 +591,7 @@ const styles = StyleSheet.create({
     borderRadius: Theme.radius.sm,
   },
   statusPillCompletedText: {
+    fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 11,
     fontWeight: '700',
     color: '#059669',
@@ -496,11 +603,13 @@ const styles = StyleSheet.create({
     borderRadius: Theme.radius.sm,
   },
   statusPillActiveText: {
+    fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 11,
     fontWeight: '700',
     color: Theme.colors.primary,
   },
   lessonSubtitle: {
+    fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 12,
     color: Theme.colors.textSecondary,
     lineHeight: 16,

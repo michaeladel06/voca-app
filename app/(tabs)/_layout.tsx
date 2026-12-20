@@ -8,6 +8,7 @@ export default function TabLayout() {
       screenOptions={{
         headerShown: false,
         animation: 'fade',
+        freezeOnBlur: true,
       }}
     >
       <Tabs.Screen

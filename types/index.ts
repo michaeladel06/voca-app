@@ -9,7 +9,11 @@ export type QuestionType =
   | 'listening' 
   | 'matching' 
   | 'fill_in_blank' 
-  | 'situation';
+  | 'situation'
+  | 'reverse_choice'
+  | 'true_false'
+  | 'sentence_translation'
+  | 'typing';
 
 export interface Section {
   id: string;

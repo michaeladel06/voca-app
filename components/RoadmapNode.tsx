@@ -143,6 +143,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   title: {
+    fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 15,
     fontWeight: '700',
     color: Theme.colors.textPrimary,
@@ -152,10 +153,12 @@ const styles = StyleSheet.create({
     color: Theme.colors.textMuted,
   },
   titleAr: {
+    fontFamily: 'Cairo-Bold',
     fontSize: 13,
     color: Theme.colors.textSecondary,
     marginTop: 2,
     textAlign: 'center',
+    writingDirection: 'rtl',
   },
   completedTag: {
     flexDirection: 'row',

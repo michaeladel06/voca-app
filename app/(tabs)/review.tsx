@@ -13,23 +13,27 @@ import { Word } from '@/types';
 import { getReviewWords, updateWordStatus } from '@/services/database';
 import { AudioButton } from '@/components/AudioButton';
 import { Theme } from '@/constants/Theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function ReviewScreen() {
+  const insets = useSafeAreaInsets();
   const [words, setWords] = useState<Word[]>([]);
   const [refreshing, setRefreshing] = useState(false);
 
-  const loadReviewData = async () => {
-    const list = await getReviewWords();
+  const loadReviewData = async (force = false) => {
+    const list = await getReviewWords('guest_user', force);
     setWords(list);
   };
 
-  useEffect(() => {
-    loadReviewData();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      loadReviewData();
+    }, [])
+  );
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await loadReviewData();
+    await loadReviewData(true);
     setRefreshing(false);
   };
 
@@ -77,7 +81,7 @@ export default function ReviewScreen() {
   return (
     <View style={styles.container}>
       {/* Banner */}
-      <View style={styles.headerBanner}>
+      <View style={[styles.headerBanner, { marginTop: Math.max(insets.top, 16) }]}>
         <View style={styles.headerIconWrapper}>
           <Ionicons name="bookmarks" size={24} color="#D97706" />
         </View>
@@ -90,7 +94,7 @@ export default function ReviewScreen() {
       </View>
 
       {words.length === 0 ? (
-        <View style={styles.emptyState}>
+        <View style={[styles.emptyState, { paddingBottom: Math.max(insets.bottom + 85, 120) }]}>
           <Ionicons name="checkmark-circle-outline" size={64} color="#10B981" />
           <Text style={styles.emptyTitle}>All Caught Up!</Text>
           <Text style={styles.emptySub}>
@@ -102,7 +106,10 @@ export default function ReviewScreen() {
           data={words}
           keyExtractor={(item) => item.id}
           renderItem={renderWordItem}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[
+            styles.listContent,
+            { paddingBottom: Math.max(insets.bottom + 85, 120) },
+          ]}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         />
       )}
@@ -166,11 +173,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   wordText: {
+    fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 20,
     fontWeight: '800',
     color: Theme.colors.textPrimary,
   },
   pronunciationText: {
+    fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 13,
     color: Theme.colors.textSecondary,
     fontStyle: 'italic',
@@ -183,9 +192,11 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   arabicMeaning: {
-    fontSize: 16,
+    fontFamily: 'Cairo-Bold',
+    fontSize: 17,
     fontWeight: '700',
     color: Theme.colors.primary,
+    writingDirection: 'rtl',
   },
   posPill: {
     backgroundColor: '#F1F5F9',
@@ -194,6 +205,7 @@ const styles = StyleSheet.create({
     borderRadius: Theme.radius.xs,
   },
   posText: {
+    fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 11,
     fontWeight: '600',
     color: Theme.colors.textSecondary,
@@ -207,14 +219,17 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   exampleEn: {
+    fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 13,
     color: Theme.colors.textPrimary,
   },
   exampleAr: {
-    fontSize: 12,
+    fontFamily: 'Cairo-SemiBold',
+    fontSize: 13,
     color: Theme.colors.textSecondary,
     marginTop: 4,
     textAlign: 'right',
+    writingDirection: 'rtl',
   },
   masteredBtn: {
     flexDirection: 'row',

@@ -16,6 +16,23 @@ const WORD_PROGRESS_KEY = '@voca_word_progress';
 const TEST_ATTEMPTS_KEY = '@voca_test_attempts';
 const SYNC_QUEUE_KEY = '@voca_sync_queue';
 const CUSTOM_WORDS_KEY = '@voca_custom_words';
+const SEEN_INTROS_KEY = '@voca_seen_section_intros';
+
+const seenSectionIntros = new Set<string>();
+
+export function hasSeenSectionIntro(sectionId: string): boolean {
+  return seenSectionIntros.has(sectionId);
+}
+
+export async function markSectionIntroSeen(sectionId: string): Promise<void> {
+  if (!sectionId || seenSectionIntros.has(sectionId)) return;
+  seenSectionIntros.add(sectionId);
+  try {
+    await AsyncStorage.setItem(SEEN_INTROS_KEY, JSON.stringify(Array.from(seenSectionIntros)));
+  } catch (e) {
+    console.warn('Failed to save seen section intro:', e);
+  }
+}
 
 const SCHEMA_VERSION_KEY = '@voca_schema_version_situational_verbs_v2';
 
@@ -24,6 +41,20 @@ export async function getDb(): Promise<any> {
 }
 
 export async function initDatabase(): Promise<void> {
+  try {
+    const storedIntros = await AsyncStorage.getItem(SEEN_INTROS_KEY);
+    if (storedIntros) {
+      const parsed = JSON.parse(storedIntros);
+      if (Array.isArray(parsed)) {
+        parsed.forEach((id) => {
+          if (typeof id === 'string') seenSectionIntros.add(id);
+        });
+      }
+    }
+  } catch (e) {
+    // non-fatal
+  }
+
   const version = await AsyncStorage.getItem(SCHEMA_VERSION_KEY);
   if (!version) {
     await AsyncStorage.removeItem(PROGRESS_KEY);
@@ -310,5 +341,7 @@ export async function resetAllData(): Promise<void> {
   await AsyncStorage.removeItem(WORD_PROGRESS_KEY);
   await AsyncStorage.removeItem(TEST_ATTEMPTS_KEY);
   await AsyncStorage.removeItem(SYNC_QUEUE_KEY);
+  await AsyncStorage.removeItem(SEEN_INTROS_KEY);
+  seenSectionIntros.clear();
   await initUserProfile();
 }

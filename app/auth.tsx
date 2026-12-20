@@ -14,8 +14,10 @@ import { supabase, downloadCloudProgress, syncPendingQueue } from '@/services/su
 import { getUserProfile } from '@/services/database';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Theme } from '@/constants/Theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function AuthScreen() {
+  const insets = useSafeAreaInsets();
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -85,7 +87,15 @@ export default function AuthScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <View
+      style={[
+        styles.container,
+        {
+          paddingTop: Math.max(insets.top + 20, 20),
+          paddingBottom: Math.max(insets.bottom + 20, 20),
+        },
+      ]}
+    >
       <View style={[styles.card, Theme.shadows.md]}>
         <View style={styles.iconCircle}>
           <Ionicons name="cloud-done-outline" size={36} color={Theme.colors.primary} />

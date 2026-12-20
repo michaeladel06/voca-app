@@ -1,8 +1,15 @@
 export const Theme = {
+  fonts: {
+    englishBold: 'PlusJakartaSans-Bold',
+    englishSemiBold: 'PlusJakartaSans-SemiBold',
+    englishMedium: 'PlusJakartaSans-Medium',
+    arabicBold: 'Cairo-Bold',
+    arabicSemiBold: 'Cairo-SemiBold',
+  },
   colors: {
-    primary: '#6366F1', // Indigo
-    primaryLight: '#EEF2FF',
-    primaryDark: '#4338CA',
+    primary: '#229E67', // Emerald Green (matches app hero card)
+    primaryLight: '#ECFDF5',
+    primaryDark: '#15803D',
     secondary: '#06B6D4', // Cyan
     accent: '#F59E0B', // Amber
     streak: '#F97316', // Orange Fire

@@ -19,145 +19,192 @@ const WORD_PROGRESS_KEY = '@voca_word_progress';
 const TEST_ATTEMPTS_KEY = '@voca_test_attempts';
 const SYNC_QUEUE_KEY = '@voca_sync_queue';
 const CUSTOM_WORDS_KEY = '@voca_custom_words';
+const SEEN_INTROS_KEY = '@voca_seen_section_intros';
+
+const seenSectionIntros = new Set<string>();
+
+export function hasSeenSectionIntro(sectionId: string): boolean {
+  return seenSectionIntros.has(sectionId);
+}
+
+export async function markSectionIntroSeen(sectionId: string): Promise<void> {
+  if (!sectionId || seenSectionIntros.has(sectionId)) return;
+  seenSectionIntros.add(sectionId);
+  try {
+    await AsyncStorage.setItem(SEEN_INTROS_KEY, JSON.stringify(Array.from(seenSectionIntros)));
+  } catch (e) {
+    console.warn('Failed to save seen section intro:', e);
+  }
+}
 
 let dbInstance: SQLite.SQLiteDatabase | null = null;
+let dbPromise: Promise<SQLite.SQLiteDatabase | null> | null = null;
 const isNative = Platform.OS === 'android' || Platform.OS === 'ios';
+
+function handleDbError(e: unknown) {
+  dbInstance = null;
+  dbPromise = null;
+  console.warn('SQLite operation failed, falling back to local storage:', e);
+}
 
 export async function getDb(): Promise<SQLite.SQLiteDatabase | null> {
   if (!isNative) return null;
-  if (!dbInstance) {
-    try {
-      dbInstance = await SQLite.openDatabaseAsync(DB_NAME);
-    } catch (e) {
-      console.warn('SQLite init failed, falling back to local storage:', e);
-      return null;
-    }
+  if (dbInstance) return dbInstance;
+  if (!dbPromise) {
+    dbPromise = SQLite.openDatabaseAsync(DB_NAME, { useNewConnection: true })
+      .then((db) => {
+        dbInstance = db;
+        return db;
+      })
+      .catch((e) => {
+        handleDbError(e);
+        return null;
+      });
   }
-  return dbInstance;
+  return dbPromise;
 }
 
 export async function initDatabase(): Promise<void> {
+  try {
+    const storedIntros = await AsyncStorage.getItem(SEEN_INTROS_KEY);
+    if (storedIntros) {
+      const parsed = JSON.parse(storedIntros);
+      if (Array.isArray(parsed)) {
+        parsed.forEach((id) => {
+          if (typeof id === 'string') seenSectionIntros.add(id);
+        });
+      }
+    }
+  } catch (e) {
+    // non-fatal
+  }
+
   const db = await getDb();
   if (db) {
-    await db.execAsync(`
-      PRAGMA journal_mode = WAL;
-
-      CREATE TABLE IF NOT EXISTS sections (
-        id TEXT PRIMARY KEY NOT NULL,
-        title TEXT NOT NULL,
-        title_ar TEXT NOT NULL,
-        description TEXT NOT NULL,
-        description_ar TEXT NOT NULL,
-        order_index INTEGER NOT NULL,
-        prerequisite_section_id TEXT,
-        passing_score INTEGER DEFAULT 80,
-        difficulty TEXT NOT NULL,
-        icon TEXT NOT NULL,
-        color TEXT NOT NULL
-      );
-
-      CREATE TABLE IF NOT EXISTS words (
-        id TEXT PRIMARY KEY NOT NULL,
-        section_id TEXT NOT NULL,
-        word TEXT NOT NULL,
-        meaning TEXT NOT NULL,
-        pronunciation TEXT NOT NULL,
-        example TEXT NOT NULL,
-        example_ar TEXT NOT NULL,
-        part_of_speech TEXT NOT NULL,
-        difficulty TEXT NOT NULL,
-        audio_url TEXT,
-        image_url TEXT,
-        related_words TEXT
-      );
-
-      CREATE TABLE IF NOT EXISTS questions (
-        id TEXT PRIMARY KEY NOT NULL,
-        section_id TEXT NOT NULL,
-        type TEXT NOT NULL,
-        question TEXT NOT NULL,
-        question_ar TEXT,
-        options TEXT,
-        correct_answer TEXT NOT NULL,
-        matching_pairs TEXT,
-        blank_sentence TEXT,
-        audio_prompt TEXT,
-        explanation TEXT
-      );
-
-      CREATE TABLE IF NOT EXISTS user_progress (
-        user_id TEXT NOT NULL,
-        section_id TEXT NOT NULL,
-        words_completed INTEGER DEFAULT 0,
-        practice_completed INTEGER DEFAULT 0,
-        test_passed INTEGER DEFAULT 0,
-        best_score INTEGER DEFAULT 0,
-        last_attempt_at TEXT,
-        PRIMARY KEY (user_id, section_id)
-      );
-
-      CREATE TABLE IF NOT EXISTS word_progress (
-        user_id TEXT NOT NULL,
-        word_id TEXT NOT NULL,
-        status TEXT NOT NULL,
-        review_count INTEGER DEFAULT 0,
-        last_reviewed_at TEXT NOT NULL,
-        PRIMARY KEY (user_id, word_id)
-      );
-
-      CREATE TABLE IF NOT EXISTS test_attempts (
-        id TEXT PRIMARY KEY NOT NULL,
-        user_id TEXT NOT NULL,
-        section_id TEXT NOT NULL,
-        score INTEGER NOT NULL,
-        passed INTEGER NOT NULL,
-        attempt_number INTEGER NOT NULL,
-        completed_at TEXT NOT NULL,
-        details TEXT
-      );
-
-      CREATE TABLE IF NOT EXISTS user_profile (
-        user_id TEXT PRIMARY KEY NOT NULL,
-        name TEXT NOT NULL,
-        email TEXT,
-        xp INTEGER DEFAULT 0,
-        level INTEGER DEFAULT 1,
-        streak INTEGER DEFAULT 1,
-        last_active_date TEXT NOT NULL,
-        tests_passed INTEGER DEFAULT 0,
-        words_learned INTEGER DEFAULT 0
-      );
-
-      CREATE TABLE IF NOT EXISTS sync_queue (
-        id TEXT PRIMARY KEY NOT NULL,
-        user_id TEXT NOT NULL,
-        entity_type TEXT NOT NULL,
-        entity_id TEXT NOT NULL,
-        operation TEXT NOT NULL,
-        payload TEXT NOT NULL,
-        status TEXT NOT NULL,
-        created_at TEXT NOT NULL
-      );
-    `);
-
-    // Check if sections count matches new book data
-    const row = await db.getFirstAsync<{ count: number }>('SELECT count(*) as count FROM sections');
-    if (!row || row.count !== SEED_SECTIONS.length) {
+    try {
       await db.execAsync(`
-        DELETE FROM sections;
-        DELETE FROM words;
-        DELETE FROM questions;
-        DELETE FROM user_progress;
-        DELETE FROM word_progress;
+        PRAGMA journal_mode = WAL;
+
+        CREATE TABLE IF NOT EXISTS sections (
+          id TEXT PRIMARY KEY NOT NULL,
+          title TEXT NOT NULL,
+          title_ar TEXT NOT NULL,
+          description TEXT NOT NULL,
+          description_ar TEXT NOT NULL,
+          order_index INTEGER NOT NULL,
+          prerequisite_section_id TEXT,
+          passing_score INTEGER DEFAULT 80,
+          difficulty TEXT NOT NULL,
+          icon TEXT NOT NULL,
+          color TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS words (
+          id TEXT PRIMARY KEY NOT NULL,
+          section_id TEXT NOT NULL,
+          word TEXT NOT NULL,
+          meaning TEXT NOT NULL,
+          pronunciation TEXT NOT NULL,
+          example TEXT NOT NULL,
+          example_ar TEXT NOT NULL,
+          part_of_speech TEXT NOT NULL,
+          difficulty TEXT NOT NULL,
+          audio_url TEXT,
+          image_url TEXT,
+          related_words TEXT
+        );
+
+        CREATE TABLE IF NOT EXISTS questions (
+          id TEXT PRIMARY KEY NOT NULL,
+          section_id TEXT NOT NULL,
+          type TEXT NOT NULL,
+          question TEXT NOT NULL,
+          question_ar TEXT,
+          options TEXT,
+          correct_answer TEXT NOT NULL,
+          matching_pairs TEXT,
+          blank_sentence TEXT,
+          audio_prompt TEXT,
+          explanation TEXT
+        );
+
+        CREATE TABLE IF NOT EXISTS user_progress (
+          user_id TEXT NOT NULL,
+          section_id TEXT NOT NULL,
+          words_completed INTEGER DEFAULT 0,
+          practice_completed INTEGER DEFAULT 0,
+          test_passed INTEGER DEFAULT 0,
+          best_score INTEGER DEFAULT 0,
+          last_attempt_at TEXT,
+          PRIMARY KEY (user_id, section_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS word_progress (
+          user_id TEXT NOT NULL,
+          word_id TEXT NOT NULL,
+          status TEXT NOT NULL,
+          review_count INTEGER DEFAULT 0,
+          last_reviewed_at TEXT NOT NULL,
+          PRIMARY KEY (user_id, word_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS test_attempts (
+          id TEXT PRIMARY KEY NOT NULL,
+          user_id TEXT NOT NULL,
+          section_id TEXT NOT NULL,
+          score INTEGER NOT NULL,
+          passed INTEGER NOT NULL,
+          attempt_number INTEGER NOT NULL,
+          completed_at TEXT NOT NULL,
+          details TEXT
+        );
+
+        CREATE TABLE IF NOT EXISTS user_profile (
+          user_id TEXT PRIMARY KEY NOT NULL,
+          name TEXT NOT NULL,
+          email TEXT,
+          xp INTEGER DEFAULT 0,
+          level INTEGER DEFAULT 1,
+          streak INTEGER DEFAULT 1,
+          last_active_date TEXT NOT NULL,
+          tests_passed INTEGER DEFAULT 0,
+          words_learned INTEGER DEFAULT 0
+        );
+
+        CREATE TABLE IF NOT EXISTS sync_queue (
+          id TEXT PRIMARY KEY NOT NULL,
+          user_id TEXT NOT NULL,
+          entity_type TEXT NOT NULL,
+          entity_id TEXT NOT NULL,
+          operation TEXT NOT NULL,
+          payload TEXT NOT NULL,
+          status TEXT NOT NULL,
+          created_at TEXT NOT NULL
+        );
       `);
-      await seedNativeData(db);
+
+      // Check if sections count matches new book data
+      const row = await db.getFirstAsync<{ count: number }>('SELECT count(*) as count FROM sections');
+      if (!row || row.count !== SEED_SECTIONS.length) {
+        await db.execAsync(`
+          DELETE FROM sections;
+          DELETE FROM words;
+          DELETE FROM questions;
+          DELETE FROM user_progress;
+          DELETE FROM word_progress;
+        `);
+        await seedNativeData(db);
+      }
+      return;
+    } catch (e) {
+      handleDbError(e);
     }
-  } else {
-    // Web or fallback init
-    const profile = await AsyncStorage.getItem(PROFILE_KEY);
-    if (!profile) {
-      await initUserProfile();
-    }
+  }
+
+  // Web or fallback init
+  const profile = await AsyncStorage.getItem(PROFILE_KEY);
+  if (!profile) {
+    await initUserProfile();
   }
 }
 
@@ -204,35 +251,116 @@ async function seedNativeData(db: SQLite.SQLiteDatabase) {
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ['guest_user', 'Learner', null, 0, 1, 1, new Date().toISOString().split('T')[0], 0, 0]
   );
+
+  // Pre-warm in-memory caches for instantaneous initial renders
+  try {
+    await Promise.all([
+      getSections('guest_user'),
+      getUserProfile('guest_user'),
+    ]);
+  } catch (e) {
+    // non-fatal
+  }
 }
 
-export async function getUserProfile(userId = 'guest_user'): Promise<UserProfile> {
+// ==========================================
+// HIGH PERFORMANCE IN-MEMORY CACHE LAYER
+// ==========================================
+const cache = {
+  sections: new Map<string, Section[]>(),
+  wordsBySection: new Map<string, Word[]>(),
+  questionsBySection: new Map<string, Question[]>(),
+  userProfile: new Map<string, UserProfile>(),
+  reviewWords: new Map<string, Word[]>(),
+};
+
+// Precomputed static word count per section: O(1) instant lookup
+const SECTION_WORD_COUNTS: Record<string, number> = (() => {
+  const counts: Record<string, number> = {};
+  for (let i = 0; i < SEED_WORDS.length; i++) {
+    const sid = SEED_WORDS[i].section_id;
+    counts[sid] = (counts[sid] || 0) + 1;
+  }
+  return counts;
+})();
+
+export function invalidateAllCaches(): void {
+  cache.sections.clear();
+  cache.wordsBySection.clear();
+  cache.questionsBySection.clear();
+  cache.userProfile.clear();
+  cache.reviewWords.clear();
+}
+
+export function invalidateSectionsCache(userId = 'guest_user'): void {
+  cache.sections.delete(userId);
+}
+
+export function invalidateWordsCache(sectionId?: string): void {
+  if (sectionId) {
+    for (const key of cache.wordsBySection.keys()) {
+      if (key.endsWith(`_${sectionId}`)) {
+        cache.wordsBySection.delete(key);
+      }
+    }
+  } else {
+    cache.wordsBySection.clear();
+  }
+  cache.reviewWords.clear();
+}
+
+export function getCachedSections(userId = 'guest_user'): Section[] | null {
+  return cache.sections.get(userId) || null;
+}
+
+export function getCachedUserProfile(userId = 'guest_user'): UserProfile | null {
+  return cache.userProfile.get(userId) || null;
+}
+
+export async function getUserProfile(userId = 'guest_user', forceRefresh = false): Promise<UserProfile> {
+  if (!forceRefresh && cache.userProfile.has(userId)) {
+    return cache.userProfile.get(userId)!;
+  }
+
   const db = await getDb();
+  let profile: UserProfile | null = null;
   if (db) {
-    const row = await db.getFirstAsync<any>(
-      'SELECT * FROM user_profile WHERE user_id = ?',
-      [userId]
-    );
-    if (row) {
-      return {
-        user_id: row.user_id,
-        name: row.name,
-        email: row.email,
-        xp: row.xp,
-        level: row.level,
-        streak: row.streak,
-        last_active_date: row.last_active_date,
-        tests_passed: row.tests_passed,
-        words_learned: row.words_learned,
-      };
+    try {
+      const row = await db.getFirstAsync<any>(
+        'SELECT * FROM user_profile WHERE user_id = ?',
+        [userId]
+      );
+      if (row) {
+        profile = {
+          user_id: row.user_id,
+          name: row.name,
+          email: row.email,
+          xp: row.xp,
+          level: row.level,
+          streak: row.streak,
+          last_active_date: row.last_active_date,
+          tests_passed: row.tests_passed,
+          words_learned: row.words_learned,
+        };
+      }
+    } catch (e) {
+      handleDbError(e);
     }
   }
 
-  const stored = await AsyncStorage.getItem(PROFILE_KEY);
-  if (stored) {
-    return JSON.parse(stored);
+  if (!profile) {
+    const stored = await AsyncStorage.getItem(PROFILE_KEY);
+    if (stored) {
+      profile = JSON.parse(stored);
+    }
   }
-  return initUserProfile(userId);
+
+  if (!profile) {
+    profile = await initUserProfile(userId);
+  }
+
+  cache.userProfile.set(userId, profile);
+  return profile;
 }
 
 export async function initUserProfile(userId = 'guest_user'): Promise<UserProfile> {
@@ -247,6 +375,7 @@ export async function initUserProfile(userId = 'guest_user'): Promise<UserProfil
     tests_passed: 0,
     words_learned: 0,
   };
+  cache.userProfile.set(userId, profile);
   await AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
   return profile;
 }
@@ -278,30 +407,51 @@ export async function addXp(amount: number, userId = 'guest_user'): Promise<User
     last_active_date: today,
   };
 
+  cache.userProfile.set(userId, updated);
+
   const db = await getDb();
   if (db) {
-    await db.runAsync(
-      `UPDATE user_profile SET xp = ?, level = ?, streak = ?, last_active_date = ? WHERE user_id = ?`,
-      [updated.xp, updated.level, updated.streak, updated.last_active_date, userId]
-    );
+    try {
+      await db.runAsync(
+        `UPDATE user_profile SET xp = ?, level = ?, streak = ?, last_active_date = ? WHERE user_id = ?`,
+        [updated.xp, updated.level, updated.streak, updated.last_active_date, userId]
+      );
+    } catch (e) {
+      handleDbError(e);
+    }
   }
   await AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(updated));
   await enqueueSync('user_profile', userId, 'UPDATE', updated);
   return updated;
 }
 
-export async function getSections(userId = 'guest_user'): Promise<Section[]> {
+export async function getSections(userId = 'guest_user', forceRefresh = false): Promise<Section[]> {
+  if (!forceRefresh && cache.sections.has(userId)) {
+    return cache.sections.get(userId)!;
+  }
+
   const db = await getDb();
   let sections: Section[] = [];
   let userProgressMap: Record<string, any> = {};
+  let loadedFromDb = false;
 
   if (db) {
-    sections = (await db.getAllAsync<Section>('SELECT * FROM sections ORDER BY order_index ASC')) || [];
-    const progressList = await db.getAllAsync<any>('SELECT * FROM user_progress WHERE user_id = ?', [userId]);
-    progressList.forEach((p) => {
-      userProgressMap[p.section_id] = p;
-    });
-  } else {
+    try {
+      const dbSections = await db.getAllAsync<Section>('SELECT * FROM sections ORDER BY order_index ASC');
+      const progressList = await db.getAllAsync<any>('SELECT * FROM user_progress WHERE user_id = ?', [userId]);
+      if (dbSections && dbSections.length > 0) {
+        sections = dbSections;
+        progressList.forEach((p) => {
+          userProgressMap[p.section_id] = p;
+        });
+        loadedFromDb = true;
+      }
+    } catch (e) {
+      handleDbError(e);
+    }
+  }
+
+  if (!loadedFromDb) {
     sections = [...SEED_SECTIONS].sort((a, b) => a.order_index - b.order_index);
     const stored = await AsyncStorage.getItem(PROGRESS_KEY);
     if (stored) {
@@ -314,7 +464,7 @@ export async function getSections(userId = 'guest_user'): Promise<Section[]> {
   // Rule 2: Section n unlocks ONLY IF Section n-1 test has been PASSED!
   let previousSectionPassed = true; // Section 1 has no prereq
 
-  return sections.map((s, index) => {
+  const result = sections.map((s, index) => {
     const prog = userProgressMap[s.id] || {
       words_completed: 0,
       practice_completed: 0,
@@ -349,9 +499,12 @@ export async function getSections(userId = 'guest_user'): Promise<Section[]> {
       practice_completed: Boolean(prog.practice_completed),
       test_passed: isPassed,
       best_score: prog.best_score || 0,
-      total_words: SEED_WORDS.filter((w) => w.section_id === s.id).length,
+      total_words: SECTION_WORD_COUNTS[s.id] || 0,
     };
   });
+
+  cache.sections.set(userId, result);
+  return result;
 }
 
 export async function getSectionById(sectionId: string, userId = 'guest_user'): Promise<Section | null> {
@@ -359,23 +512,41 @@ export async function getSectionById(sectionId: string, userId = 'guest_user'): 
   return all.find((s) => s.id === sectionId) || null;
 }
 
-export async function getWordsBySectionId(sectionId: string, userId = 'guest_user'): Promise<Word[]> {
+export async function getWordsBySectionId(
+  sectionId: string,
+  userId = 'guest_user',
+  forceRefresh = false
+): Promise<Word[]> {
+  const cacheKey = `${userId}_${sectionId}`;
+  if (!forceRefresh && cache.wordsBySection.has(cacheKey)) {
+    return cache.wordsBySection.get(cacheKey)!;
+  }
+
   const db = await getDb();
   let words: Word[] = [];
   let progressMap: Record<string, WordStatus> = {};
+  let loadedFromDb = false;
 
   if (db) {
-    const rawWords = await db.getAllAsync<any>('SELECT * FROM words WHERE section_id = ?', [sectionId]);
-    words = rawWords.map((w) => ({
-      ...w,
-      related_words: w.related_words ? JSON.parse(w.related_words) : [],
-    }));
+    try {
+      const rawWords = await db.getAllAsync<any>('SELECT * FROM words WHERE section_id = ?', [sectionId]);
+      const rawProgress = await db.getAllAsync<any>('SELECT word_id, status FROM word_progress WHERE user_id = ?', [userId]);
+      if (rawWords && rawWords.length > 0) {
+        words = rawWords.map((w) => ({
+          ...w,
+          related_words: w.related_words ? JSON.parse(w.related_words) : [],
+        }));
+        rawProgress.forEach((p) => {
+          progressMap[p.word_id] = p.status as WordStatus;
+        });
+        loadedFromDb = true;
+      }
+    } catch (e) {
+      handleDbError(e);
+    }
+  }
 
-    const rawProgress = await db.getAllAsync<any>('SELECT word_id, status FROM word_progress WHERE user_id = ?', [userId]);
-    rawProgress.forEach((p) => {
-      progressMap[p.word_id] = p.status as WordStatus;
-    });
-  } else {
+  if (!loadedFromDb) {
     words = SEED_WORDS.filter((w) => w.section_id === sectionId);
     const stored = await AsyncStorage.getItem(WORD_PROGRESS_KEY);
     if (stored) {
@@ -383,25 +554,46 @@ export async function getWordsBySectionId(sectionId: string, userId = 'guest_use
     }
   }
 
-  return words.map((w) => ({
+  const result = words.map((w) => ({
     ...w,
     user_status: progressMap[w.id] || 'new',
   }));
+
+  cache.wordsBySection.set(cacheKey, result);
+  return result;
 }
 
-export async function getQuestionsBySectionId(sectionId: string): Promise<Question[]> {
+export async function getQuestionsBySectionId(
+  sectionId: string,
+  forceRefresh = false
+): Promise<Question[]> {
+  if (!forceRefresh && cache.questionsBySection.has(sectionId)) {
+    return cache.questionsBySection.get(sectionId)!;
+  }
+
   const db = await getDb();
+  let questions: Question[] = [];
   if (db) {
-    const raw = await db.getAllAsync<any>('SELECT * FROM questions WHERE section_id = ?', [sectionId]);
-    if (raw && raw.length > 0) {
-      return raw.map((q) => ({
-        ...q,
-        options: q.options ? JSON.parse(q.options) : [],
-        matching_pairs: q.matching_pairs ? JSON.parse(q.matching_pairs) : undefined,
-      }));
+    try {
+      const raw = await db.getAllAsync<any>('SELECT * FROM questions WHERE section_id = ?', [sectionId]);
+      if (raw && raw.length > 0) {
+        questions = raw.map((q) => ({
+          ...q,
+          options: q.options ? JSON.parse(q.options) : [],
+          matching_pairs: q.matching_pairs ? JSON.parse(q.matching_pairs) : undefined,
+        }));
+      }
+    } catch (e) {
+      handleDbError(e);
     }
   }
-  return SEED_QUESTIONS.filter((q) => q.section_id === sectionId);
+
+  if (questions.length === 0) {
+    questions = SEED_QUESTIONS.filter((q) => q.section_id === sectionId);
+  }
+
+  cache.questionsBySection.set(sectionId, questions);
+  return questions;
 }
 
 export async function updateWordStatus(
@@ -412,16 +604,24 @@ export async function updateWordStatus(
   const now = new Date().toISOString();
   const db = await getDb();
 
+  // Invalidate in-memory caches
+  invalidateWordsCache();
+  cache.sections.delete(userId);
+
   if (db) {
-    await db.runAsync(
-      `INSERT INTO word_progress (user_id, word_id, status, review_count, last_reviewed_at)
-       VALUES (?, ?, ?, 1, ?)
-       ON CONFLICT(user_id, word_id) DO UPDATE SET
-       status = excluded.status,
-       review_count = review_count + 1,
-       last_reviewed_at = excluded.last_reviewed_at`,
-      [userId, wordId, status, now]
-    );
+    try {
+      await db.runAsync(
+        `INSERT INTO word_progress (user_id, word_id, status, review_count, last_reviewed_at)
+         VALUES (?, ?, ?, 1, ?)
+         ON CONFLICT(user_id, word_id) DO UPDATE SET
+         status = excluded.status,
+         review_count = review_count + 1,
+         last_reviewed_at = excluded.last_reviewed_at`,
+        [userId, wordId, status, now]
+      );
+    } catch (e) {
+      handleDbError(e);
+    }
   }
 
   // Update AsyncStorage
@@ -436,6 +636,7 @@ export async function updateWordStatus(
     // increment words_learned
     const profile = await getUserProfile(userId);
     profile.words_learned = (profile.words_learned || 0) + 1;
+    cache.userProfile.set(userId, profile);
     await AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
   }
 
@@ -448,15 +649,21 @@ export async function updateWordStatus(
 }
 
 export async function markWordsCompleted(sectionId: string, count: number, userId = 'guest_user') {
+  cache.sections.delete(userId);
+
   const db = await getDb();
   if (db) {
-    await db.runAsync(
-      `INSERT INTO user_progress (user_id, section_id, words_completed, practice_completed, test_passed, best_score, last_attempt_at)
-       VALUES (?, ?, ?, 0, 0, 0, ?)
-       ON CONFLICT(user_id, section_id) DO UPDATE SET
-       words_completed = MAX(words_completed, excluded.words_completed)`,
-      [userId, sectionId, count, new Date().toISOString()]
-    );
+    try {
+      await db.runAsync(
+        `INSERT INTO user_progress (user_id, section_id, words_completed, practice_completed, test_passed, best_score, last_attempt_at)
+         VALUES (?, ?, ?, 0, 0, 0, ?)
+         ON CONFLICT(user_id, section_id) DO UPDATE SET
+         words_completed = MAX(words_completed, excluded.words_completed)`,
+        [userId, sectionId, count, new Date().toISOString()]
+      );
+    } catch (e) {
+      handleDbError(e);
+    }
   }
 
   const stored = await AsyncStorage.getItem(PROGRESS_KEY);
@@ -471,18 +678,24 @@ export async function markWordsCompleted(sectionId: string, count: number, userI
 }
 
 export async function savePracticeCompleted(sectionId: string, userId = 'guest_user'): Promise<void> {
+  cache.sections.delete(userId);
+
   const db = await getDb();
   const now = new Date().toISOString();
 
   if (db) {
-    await db.runAsync(
-      `INSERT INTO user_progress (user_id, section_id, words_completed, practice_completed, test_passed, best_score, last_attempt_at)
-       VALUES (?, ?, 10, 1, 0, 0, ?)
-       ON CONFLICT(user_id, section_id) DO UPDATE SET
-       practice_completed = 1,
-       last_attempt_at = excluded.last_attempt_at`,
-      [userId, sectionId, now]
-    );
+    try {
+      await db.runAsync(
+        `INSERT INTO user_progress (user_id, section_id, words_completed, practice_completed, test_passed, best_score, last_attempt_at)
+         VALUES (?, ?, 10, 1, 0, 0, ?)
+         ON CONFLICT(user_id, section_id) DO UPDATE SET
+         practice_completed = 1,
+         last_attempt_at = excluded.last_attempt_at`,
+        [userId, sectionId, now]
+      );
+    } catch (e) {
+      handleDbError(e);
+    }
   }
 
   const stored = await AsyncStorage.getItem(PROGRESS_KEY);
@@ -507,6 +720,9 @@ export async function saveTestAttempt(
   details: string,
   userId = 'guest_user'
 ): Promise<{ xpGained: number; newlyUnlocked: boolean }> {
+  cache.sections.delete(userId);
+  cache.userProfile.delete(userId);
+
   const db = await getDb();
   const now = new Date().toISOString();
   const attemptId = `att_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
@@ -514,22 +730,26 @@ export async function saveTestAttempt(
 
   // Save attempt
   if (db) {
-    await db.runAsync(
-      `INSERT INTO test_attempts (id, user_id, section_id, score, passed, attempt_number, completed_at, details)
-       VALUES (?, ?, ?, ?, ?, 1, ?, ?)`,
-      [attemptId, userId, sectionId, score, passed ? 1 : 0, now, details]
-    );
+    try {
+      await db.runAsync(
+        `INSERT INTO test_attempts (id, user_id, section_id, score, passed, attempt_number, completed_at, details)
+         VALUES (?, ?, ?, ?, ?, 1, ?, ?)`,
+        [attemptId, userId, sectionId, score, passed ? 1 : 0, now, details]
+      );
 
-    // Update progress
-    await db.runAsync(
-      `INSERT INTO user_progress (user_id, section_id, words_completed, practice_completed, test_passed, best_score, last_attempt_at)
-       VALUES (?, ?, 10, 1, ?, ?, ?)
-       ON CONFLICT(user_id, section_id) DO UPDATE SET
-       test_passed = CASE WHEN excluded.test_passed = 1 THEN 1 ELSE test_passed END,
-       best_score = MAX(best_score, excluded.best_score),
-       last_attempt_at = excluded.last_attempt_at`,
-      [userId, sectionId, passed ? 1 : 0, score, now]
-    );
+      // Update progress
+      await db.runAsync(
+        `INSERT INTO user_progress (user_id, section_id, words_completed, practice_completed, test_passed, best_score, last_attempt_at)
+         VALUES (?, ?, 10, 1, ?, ?, ?)
+         ON CONFLICT(user_id, section_id) DO UPDATE SET
+         test_passed = CASE WHEN excluded.test_passed = 1 THEN 1 ELSE test_passed END,
+         best_score = MAX(best_score, excluded.best_score),
+         last_attempt_at = excluded.last_attempt_at`,
+        [userId, sectionId, passed ? 1 : 0, score, now]
+      );
+    } catch (e) {
+      handleDbError(e);
+    }
   }
 
   // Update AsyncStorage
@@ -548,6 +768,7 @@ export async function saveTestAttempt(
   const profile = await getUserProfile(userId);
   if (passed && !wasAlreadyPassed) {
     profile.tests_passed = (profile.tests_passed || 0) + 1;
+    cache.userProfile.set(userId, profile);
     await AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
   }
 
@@ -568,30 +789,48 @@ export async function saveTestAttempt(
   };
 }
 
-export async function getReviewWords(userId = 'guest_user'): Promise<Word[]> {
-  const db = await getDb();
-  if (db) {
-    const raw = await db.getAllAsync<any>(
-      `SELECT w.*, p.status as user_status, p.review_count, p.last_reviewed_at 
-       FROM words w 
-       INNER JOIN word_progress p ON w.id = p.word_id 
-       WHERE p.user_id = ? AND p.status = 'review_later'
-       ORDER BY p.last_reviewed_at DESC`,
-      [userId]
-    );
-    return raw.map((w) => ({
-      ...w,
-      related_words: w.related_words ? JSON.parse(w.related_words) : [],
-    }));
+export async function getReviewWords(userId = 'guest_user', forceRefresh = false): Promise<Word[]> {
+  if (!forceRefresh && cache.reviewWords.has(userId)) {
+    return cache.reviewWords.get(userId)!;
   }
 
-  const stored = await AsyncStorage.getItem(WORD_PROGRESS_KEY);
-  if (!stored) return [];
-  const map: Record<string, WordStatus> = JSON.parse(stored);
-  return SEED_WORDS.filter((w) => map[w.id] === 'review_later').map((w) => ({
-    ...w,
-    user_status: 'review_later',
-  }));
+  const db = await getDb();
+  let result: Word[] = [];
+  let loadedFromDb = false;
+
+  if (db) {
+    try {
+      const raw = await db.getAllAsync<any>(
+        `SELECT w.*, p.status as user_status, p.review_count, p.last_reviewed_at 
+         FROM words w 
+         INNER JOIN word_progress p ON w.id = p.word_id 
+         WHERE p.user_id = ? AND p.status = 'review_later'
+         ORDER BY p.last_reviewed_at DESC`,
+        [userId]
+      );
+      result = raw.map((w) => ({
+        ...w,
+        related_words: w.related_words ? JSON.parse(w.related_words) : [],
+      }));
+      loadedFromDb = true;
+    } catch (e) {
+      handleDbError(e);
+    }
+  }
+
+  if (!loadedFromDb) {
+    const stored = await AsyncStorage.getItem(WORD_PROGRESS_KEY);
+    if (stored) {
+      const map: Record<string, WordStatus> = JSON.parse(stored);
+      result = SEED_WORDS.filter((w) => map[w.id] === 'review_later').map((w) => ({
+        ...w,
+        user_status: 'review_later',
+      }));
+    }
+  }
+
+  cache.reviewWords.set(userId, result);
+  return result;
 }
 
 export async function enqueueSync(
@@ -621,7 +860,7 @@ export async function enqueueSync(
         [item.id, item.user_id, item.entity_type, item.entity_id, item.operation, item.payload, item.status, item.created_at]
       );
     } catch (e) {
-      console.warn('Sync queue DB insert failed', e);
+      handleDbError(e);
     }
   }
 
@@ -637,7 +876,7 @@ export async function getSyncQueue(): Promise<SyncQueueItem[]> {
     try {
       return (await db.getAllAsync<SyncQueueItem>('SELECT * FROM sync_queue WHERE status = ?', ['pending'])) || [];
     } catch (e) {
-      // fallback
+      handleDbError(e);
     }
   }
   const stored = await AsyncStorage.getItem(SYNC_QUEUE_KEY);
@@ -647,7 +886,11 @@ export async function getSyncQueue(): Promise<SyncQueueItem[]> {
 export async function clearSyncQueue(): Promise<void> {
   const db = await getDb();
   if (db) {
-    await db.runAsync('DELETE FROM sync_queue');
+    try {
+      await db.runAsync('DELETE FROM sync_queue');
+    } catch (e) {
+      handleDbError(e);
+    }
   }
   await AsyncStorage.removeItem(SYNC_QUEUE_KEY);
 }
@@ -655,17 +898,24 @@ export async function clearSyncQueue(): Promise<void> {
 export async function resetAllData(): Promise<void> {
   const db = await getDb();
   if (db) {
-    await db.execAsync(`
-      DELETE FROM user_progress;
-      DELETE FROM word_progress;
-      DELETE FROM test_attempts;
-      DELETE FROM sync_queue;
-      UPDATE user_profile SET xp = 0, level = 1, streak = 1, tests_passed = 0, words_learned = 0;
-    `);
+    try {
+      await db.execAsync(`
+        DELETE FROM user_progress;
+        DELETE FROM word_progress;
+        DELETE FROM test_attempts;
+        DELETE FROM sync_queue;
+        UPDATE user_profile SET xp = 0, level = 1, streak = 1, tests_passed = 0, words_learned = 0;
+      `);
+    } catch (e) {
+      handleDbError(e);
+    }
   }
   await AsyncStorage.removeItem(PROGRESS_KEY);
   await AsyncStorage.removeItem(WORD_PROGRESS_KEY);
   await AsyncStorage.removeItem(TEST_ATTEMPTS_KEY);
   await AsyncStorage.removeItem(SYNC_QUEUE_KEY);
+  await AsyncStorage.removeItem(SEEN_INTROS_KEY);
+  seenSectionIntros.clear();
+  invalidateAllCaches();
   await initUserProfile();
 }
